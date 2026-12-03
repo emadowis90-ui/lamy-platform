@@ -174,7 +174,7 @@ const VIEWS = {};
 
 VIEWS.onboard = () => `
   <div class="card hero" style="text-align:center">
-    <img src="logo.svg" style="width:96px;border-radius:24px" alt="شعار لامي">
+    <img src="logo.png" style="width:min(280px,78%);background:#fff;border-radius:22px;padding:12px 16px" alt="شعار منصة لامي">
     <h2 style="margin-top:10px">أهلاً بك في ${esc(C.settings.platformName)}</h2>
     <p>${esc(C.settings.tagline || 'للقدرات والتحصيلي')}</p>
   </div>
@@ -526,7 +526,7 @@ function openPad() {
 async function shareResult() {
   const r = X.result, cv = document.createElement('canvas'); cv.width = cv.height = 1080;
   const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 1080, 1080); g.addColorStop(0, '#4f46e5'); g.addColorStop(1, '#7c3aed');
+  const g = c.createLinearGradient(0, 0, 1080, 1080); g.addColorStop(0, '#1d5fd6'); g.addColorStop(1, '#0b3d91');
   c.fillStyle = g; c.fillRect(0, 0, 1080, 1080);
   c.direction = 'rtl'; c.textAlign = 'center'; c.fillStyle = '#fff';
   c.font = '800 64px Tajawal, sans-serif'; c.fillText(C.settings.platformName, 540, 170);

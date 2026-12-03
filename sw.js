@@ -1,6 +1,6 @@
 // عامل الخدمة: يجعل التطبيق يعمل بدون إنترنت (عدا الفيديوهات)
-const CACHE = 'lamy-v1';
-const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './logo.svg'];
+const CACHE = 'lamy-v2';
+const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './logo.png', './icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
