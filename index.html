@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<title>منصة لامي التعليمية للقدرات والتحصيلي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn" id="backBtn" aria-label="رجوع" hidden>→</button>
+  <div class="brand"><img src="logo.svg" alt="شعار لامي" id="brandLogo"><div><b>منصة لامي</b><small>للقدرات والتحصيلي</small></div></div>
+  <div class="top-actions"><span class="streak" id="streakBadge" title="أيام متتالية">🔥 ٠</span></div>
+</header>
+<main id="app" class="app"></main>
+<nav class="tabbar" id="tabbar">
+  <a href="#/home" data-tab="home"><span>🏠</span>الرئيسية</a>
+  <a href="#/learn" data-tab="learn"><span>🎬</span>الدروس</a>
+  <a href="#/practice" data-tab="practice"><span>✍️</span>التدريب</a>
+  <a href="#/tests" data-tab="tests"><span>⏱️</span>الاختبارات</a>
+  <a href="#/me" data-tab="me"><span>👤</span>حسابي</a>
+</nav>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
