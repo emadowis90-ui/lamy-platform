@@ -13,6 +13,7 @@ const LS = {
 const LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ'];
 const today = () => new Date().toISOString().slice(0, 10);
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const safeUrl = u => { u = String(u ?? '').trim(); return /^(https?:\/\/|\.?\/|[\w-]+\.(png|jpe?g|svg|webp|gif|pdf|mp4)$)/i.test(u) && !/^\s*(javascript|data|vbscript):/i.test(u) ? u : ''; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -141,7 +142,7 @@ function videoHTML(url, title = '') {
   if (m) return `<div class="video"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
   m = url.match(/vimeo\.com\/(\d+)/);
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
-  return `<div class="video"><video controls playsinline preload="metadata" src="${esc(url)}"></video></div>`;
+  return `<div class="video"><video controls playsinline preload="metadata" src="${esc(safeUrl(url))}"></video></div>`;
 }
 const bar = p => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`;
 
@@ -266,7 +267,7 @@ VIEWS.lesson = (id) => {
     <button class="btn ${S.done[id] ? 'ghost' : ''}" data-act="toggleDone" data-id="${id}">${S.done[id] ? '✅ تمت المشاهدة' : '✔️ أنهيت الدرس'}</button>
     <button class="btn acc" data-act="topicPractice" data-topic="${esc(l.topic)}" ${qn ? '' : 'disabled'}>✍️ تدريب (${H(qn)})</button>
   </div>
-  ${l.pdf ? `<a class="btn ghost block" style="margin-top:10px" href="${esc(l.pdf)}" target="_blank" rel="noopener">📄 ملف الدرس PDF</a>` : ''}
+  ${l.pdf ? `<a class="btn ghost block" style="margin-top:10px" href="${esc(safeUrl(l.pdf))}" target="_blank" rel="noopener">📄 ملف الدرس PDF</a>` : ''}
   </div>
   ${tricks.length ? `<h3>💡 حيل لهذا الدرس</h3>` + tricks.map(t => `<div class="card"><b>${esc(t.title)}</b>${t.video ? videoHTML(t.video, t.title) : ''}</div>`).join('') : ''}
   ${nx ? `<a class="list-item" href="#/lesson/${nx.id}"><div class="ic">⏭️</div><div class="grow"><b>الدرس التالي</b><span class="small muted">${esc(nx.title)}</span></div><span>‹</span></a>` : ''}`;
@@ -340,7 +341,7 @@ VIEWS.tricks = () => `<div class="card hero"><h2>💡 حيل الحل السري
   (C.tricks.map(t => `<div class="card"><b>${esc(t.title)}</b>${t.topic ? ` <span class="pill">${esc(t.topic)}</span>` : ''}<div style="margin-top:8px">${videoHTML(t.video, t.title)}</div></div>`).join('') || '<div class="empty">قريباً</div>');
 
 VIEWS.pdfs = () => `<div class="card hero"><h2>📄 الملازم والملفات</h2><p>حمّل الملازم وذاكر بدون إنترنت</p></div>` +
-  (C.pdfs.map(p => `<div class="list-item"><div class="ic">📄</div><div class="grow"><b>${esc(p.title)}</b></div>${p.url ? `<a class="btn sm" href="${esc(p.url)}" target="_blank" rel="noopener">فتح</a>` : '<span class="pill">قريباً</span>'}</div>`).join('') || '<div class="empty">قريباً</div>');
+  (C.pdfs.map(p => `<div class="list-item"><div class="ic">📄</div><div class="grow"><b>${esc(p.title)}</b></div>${p.url ? `<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">فتح</a>` : '<span class="pill">قريباً</span>'}</div>`).join('') || '<div class="empty">قريباً</div>');
 
 VIEWS.school = () => {
   const s = C.settings.school || {}, wa = C.settings.whatsapp;
@@ -428,7 +429,7 @@ VIEWS.exam = () => {
         <button class="btn ghost sm" data-act="pad" title="مسودة">📝</button>
       </div></div>
     <div class="qtext">${H(X.qi + 1)}) ${math(q.text)}</div>
-    ${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="شكل السؤال">` : ''}
+    ${q.image ? `<img class="qimg" src="${esc(safeUrl(q.image))}" alt="شكل السؤال">` : ''}
     ${q.choices.map((c, i) => {
       let cls = '';
       if (showAns) { if (i === q.answer) cls = 'right'; else if (i === chosen) cls = 'wrong'; }
@@ -672,12 +673,17 @@ document.addEventListener('change', e => {
 /* =====================================================================
    لوحة المعلم: إضافة الدروس والفيديوهات والأسئلة والاختبارات ثم نشرها
    ===================================================================== */
-const isAdmin = () => sessionStorage.getItem('lamy_admin') === '1';
+async function pinHash(pin) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('lamy-admin-v1'), iterations: 150000 }, k, 256);
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const isAdmin = () => { const ok = sessionStorage.getItem('lamy_admin') === '1' && Date.now() - (+sessionStorage.getItem('lamy_admin_t') || 0) < 2 * 3600000; if (!ok) sessionStorage.removeItem('lamy_admin'); return ok; };
 let AQ = { search: '', track: '', section: '' };
 VIEWS.admin = (tab = 'home') => {
   if (!isAdmin()) return `<div class="card" style="max-width:420px;margin:30px auto;text-align:center"><div style="font-size:42px">🧑‍🏫</div><h2>دخول المعلم</h2>
-    <input type="password" id="pin" placeholder="الرمز السري" inputmode="numeric" style="text-align:center">
-    <button class="btn block" style="margin-top:10px" data-act="admLogin">دخول</button><p class="small muted">الرمز الافتراضي 1234 — غيّره من الإعدادات</p></div>`;
+    <input type="password" id="pin" placeholder="الرمز السري" autocomplete="current-password" style="text-align:center">
+    <button class="btn block" style="margin-top:10px" data-act="admLogin">دخول</button></div>`;
   const tabs = [['home', '🏠 الرئيسية'], ['lessons', '🎬 الدروس'], ['questions', '❓ الأسئلة'], ['bulk', '📥 إضافة جماعية'], ['tests', '⏱️ الاختبارات'], ['extras', '💡 الحيل والملازم'], ['settings', '⚙️ الإعدادات'], ['publish', '🚀 النشر']];
   const draft = !!LS.get('lamy_content_draft', null);
   return `<div class="chips">${tabs.map(([k, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-act="nav" data-h="#/admin/${k}">${n}</button>`).join('')}</div>
@@ -756,7 +762,7 @@ ADMV.settings = () => { const s = C.settings; return `<div class="card">
   <label>رابط الموقع</label><input id="stWeb" value="${esc(s.website || '')}">
   <label>رابط ملف المحتوى على GitHub (للتحديث التلقائي)</label><input id="stRemote" dir="ltr" value="${esc(s.remoteContentUrl || '')}" placeholder="https://emadowis90-ui.github.io/lamy-app/content.json">
   <label>نبذة</label><textarea id="stAbout">${esc(s.about || '')}</textarea>
-  <label>الرمز السري للمعلم</label><input id="stPin" value="${esc(s.adminPin || '')}">
+  <label>الرمز السري للمعلم</label><input id="stPin" type="password" autocomplete="new-password" placeholder="اتركه فارغاً لإبقاء الرمز الحالي (٨ أحرف على الأقل)">
   <button class="btn block" style="margin-top:12px" data-act="stSave">💾 حفظ</button></div>`; };
 
 ADMV.publish = () => `<div class="card"><b>🚀 نشر المحتوى للطلاب</b><ol class="small" style="padding-right:18px">
@@ -792,7 +798,13 @@ function parseBulk(text) {
   });
 }
 const ADM = {
-  admLogin() { if ($('#pin').value === String(C.settings.adminPin || '1234')) { sessionStorage.setItem('lamy_admin', '1'); render(); } else toast('الرمز غير صحيح'); },
+  async admLogin() {
+    const L = LS.get('lamy_pin_lock', { n: 0, until: 0 });
+    if (Date.now() < L.until) return toast('محاولات كثيرة، حاول بعد ' + H(Math.ceil((L.until - Date.now()) / 60000)) + ' دقيقة');
+    const ok = !!C.settings.adminPinHash && (await pinHash($('#pin').value)) === C.settings.adminPinHash;
+    if (ok) { LS.set('lamy_pin_lock', { n: 0, until: 0 }); sessionStorage.setItem('lamy_admin', '1'); sessionStorage.setItem('lamy_admin_t', Date.now()); render(); }
+    else { L.n++; if (L.n >= 5) { L.until = Date.now() + 15 * 60000; L.n = 0; } LS.set('lamy_pin_lock', L); toast('الرمز غير صحيح'); }
+  },
   admLogout() { sessionStorage.removeItem('lamy_admin'); go('#/me'); },
   admSection() {
     modal(`<h3>قسم جديد</h3><label>المسار</label><select id="nsT">${trackOpts()}</select><label>اسم القسم</label><input id="nsN" placeholder="مثال: الإنجليزي"><label>أيقونة</label><input id="nsI" value="📘">
@@ -828,10 +840,10 @@ const ADM = {
     const q = qById(el.dataset.id) || { track: AQ.track || 'qudurat', section: AQ.section || 'quant', choices: ['', '', '', ''], answer: 0, difficulty: 1 };
     const topics = [...new Set(C.questions.map(x => x.topic).filter(Boolean))];
     modal(`<h3>${q.id ? 'تعديل سؤال' : 'سؤال جديد'}</h3>
-    <div class="grid2"><div><label>المسار</label><select id="qT" onchange="document.getElementById('qS').innerHTML=window.__secOpts(this.value)">${trackOpts(q.track)}</select></div>
+    <div class="grid2"><div><label>المسار</label><select id="qT">${trackOpts(q.track)}</select></div>
     <div><label>القسم</label><select id="qS">${secOpts(q.track, q.section)}</select></div></div>
     <label>الموضوع</label><input id="qTopic" list="tpl2" value="${esc(q.topic || '')}"><datalist id="tpl2">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-    <label>نص السؤال</label><textarea id="qText" oninput="window.__prev()">${esc(q.text || '')}</textarea>
+    <label>نص السؤال</label><textarea id="qText">${esc(q.text || '')}</textarea>
     <div class="preview" id="qPrev">${math(q.text || '')}</div>
     <label>رابط صورة/شكل (اختياري)</label><input id="qImg" dir="ltr" value="${esc(q.image || '')}">
     ${[0, 1, 2, 3].map(i => `<label class="row" style="color:var(--text)"><input type="radio" name="qAns" value="${i}" style="width:auto" ${q.answer === i ? 'checked' : ''}> الخيار ${LETTERS[i]} ${i === 0 ? '<span class="muted small">(حدّد الإجابة الصحيحة)</span>' : ''}</label><input class="qCh" value="${esc(q.choices[i] || '')}">`).join('')}
@@ -895,8 +907,11 @@ const ADM = {
     C.pdfs = rows('#exPdfs').map(([title, url = '']) => ({ title, url }));
     saveDraft(); toast('تم الحفظ');
   },
-  stSave() {
-    Object.assign(C.settings, { platformName: $('#stName').value, tagline: $('#stTag').value, whatsapp: $('#stWa').value.replace(/\D/g, ''), phones: $('#stPh').value.split(/[,،]/).map(x => x.trim()).filter(Boolean), website: $('#stWeb').value.trim(), remoteContentUrl: $('#stRemote').value.trim(), about: $('#stAbout').value, adminPin: $('#stPin').value || '1234' });
+  async stSave() {
+    Object.assign(C.settings, { platformName: $('#stName').value, tagline: $('#stTag').value, whatsapp: $('#stWa').value.replace(/\D/g, ''), phones: $('#stPh').value.split(/[,،]/).map(x => x.trim()).filter(Boolean), website: $('#stWeb').value.trim(), remoteContentUrl: $('#stRemote').value.trim(), about: $('#stAbout').value });
+    const np = $('#stPin').value;
+    if (np) { if (np.length < 8) return toast('الرمز يجب أن يكون ٨ أحرف على الأقل'); C.settings.adminPinHash = await pinHash(np); }
+    delete C.settings.adminPin;
     saveDraft(); toast('تم الحفظ');
   },
   pubDownload() {
@@ -912,9 +927,11 @@ const ADM = {
   async pubReset() { if (!(await ask('إلغاء كل التعديلات غير المنشورة على هذا الجهاز؟', 'إلغاء التعديلات'))) return; LS.del('lamy_content_draft'); location.reload(); }
 };
 window.__secOpts = t => secOpts(t);
+document.addEventListener('input', e => { if (e.target.id === 'qText') window.__prev(); });
 window.__prev = () => { const p = $('#qPrev'); if (p) p.innerHTML = math($('#qText').value); };
 document.addEventListener('change', e => {
   if (e.target.id === 'aqT') { AQ.track = e.target.value; AQ.section = ''; $('#aqS').innerHTML = '<option value="">كل الأقسام</option>' + (AQ.track ? secOpts(AQ.track) : ''); }
+  if (e.target.id === 'qT') $('#qS').innerHTML = secOpts(e.target.value);
   if (e.target.id === 'bkT') $('#bkS').innerHTML = secOpts(e.target.value);
 });
 
