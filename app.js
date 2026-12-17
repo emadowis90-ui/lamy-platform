@@ -265,7 +265,7 @@ VIEWS.lesson = (id) => {
   <p class="muted">${esc(l.desc || '')}</p>
   <div class="grid2">
     <button class="btn ${S.done[id] ? 'ghost' : ''}" data-act="toggleDone" data-id="${id}">${S.done[id] ? '✅ تمت المشاهدة' : '✔️ أنهيت الدرس'}</button>
-    <button class="btn acc" data-act="topicPractice" data-topic="${esc(l.topic)}" ${qn ? '' : 'disabled'}>✍️ تدريب (${H(qn)})</button>
+    ${qn ? Array.from({ length: Math.ceil(qn / 20) }, (_, k) => `<button class="btn acc" data-act="setPractice" data-topic="${esc(l.topic)}" data-k="${k}">✍️ تدريب ${H(k + 1)} (${H(Math.min(20, qn - k * 20))} سؤال)</button>`).join('') : '<button class="btn acc" disabled>✍️ تدريب (٠)</button>'}
   </div>
   ${l.pdf ? `<a class="btn ghost block" style="margin-top:10px" href="${esc(safeUrl(l.pdf))}" target="_blank" rel="noopener">📄 ملف الدرس PDF</a>` : ''}
   </div>
@@ -608,7 +608,7 @@ const ACT = {
   quick() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'تدريب سريع', kind: 'practice', mode: 'practice', sections: [{ title: 'أسئلة متنوعة', qs: pickQs({ track: tr }, 10) }] }); },
   recurring() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'الأسئلة المتكررة', kind: 'practice', mode: 'practice', sections: [{ title: 'تجميعات', qs: pickQs({ track: tr, recurring: true }, 20) }] }); },
   topicPractice: el => startSession({ title: 'تدريب: ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: pickQs({ topic: el.dataset.topic }, 20) }] }),
-  toggleDone(el) { const id = el.dataset.id; S.done[id] ? delete S.done[id] : (S.done[id] = today()); save(); render(); if (S.done[id]) toast('أحسنت! 🎉 تدرّب الآن على الدرس'); },
+  setPractice: el => { const k = +el.dataset.k, qs = C.questions.filter(q => q.topic === el.dataset.topic).slice(k * 20, k * 20 + 20).map(q => q.id); startSession({ title: 'تدريب ' + H(k + 1) + ': ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs }] }); }, toggleDone(el) { const id = el.dataset.id; S.done[id] ? delete S.done[id] : (S.done[id] = today()); save(); render(); if (S.done[id]) toast('أحسنت! 🎉 تدرّب الآن على الدرس'); },
   pb(el) { const k = el.dataset.k, v = el.dataset.v; PB[k] = k === 'count' ? +v : v; if (k === 'track') { PB.section = ''; PB.topic = ''; } if (k === 'section') PB.topic = ''; render(); },
   pbStart() {
     const f = PB.filter;
