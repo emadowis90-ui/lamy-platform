@@ -134,16 +134,24 @@ function applySettings() {
   document.documentElement.style.setProperty('--fs', S.settings.fs + 'px');
   $('#streakBadge').textContent = '🔥 ' + H(streak());
 }
-function videoHTML(url, title = '') {
+function videoHTML(url, title = '', start = 0, auto = false) {
   if (!url) return `<div class="video"><div class="ph"><div><div style="font-size:40px">🎬</div><b>${esc(title)}</b><div class="small">سيُضاف فيديو الشرح قريباً</div></div></div></div>`;
   let m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);
-  if (m) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1&playsinline=1" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="${esc(title)}"></iframe></div>`;
+  if (m) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1&playsinline=1${start ? '&start=' + (start | 0) : ''}${auto ? '&autoplay=1' : ''}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="${esc(title)}"></iframe></div>`;
   m = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
   if (m) return `<div class="video"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
   m = url.match(/vimeo\.com\/(\d+)/);
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
   return `<div class="video"><video controls playsinline preload="metadata" src="${esc(safeUrl(url))}"></video></div>`;
 }
+// فيديو شرح السؤال: رابط خاص بالسؤال، وإلا فيديو درسه عند الدقيقة المحددة
+function solVideo(q) {
+  if (q.explainVideo) return { url: q.explainVideo, at: q.videoAt || 0 };
+  const m = String(q.id).match(/^b(\d+)l(\d+)[qt]/);
+  const l = m && allLessons().find(x => x.id === `b${m[1]}-l${m[2]}`) || allLessons().find(x => x.topic && x.topic === q.topic);
+  return l && l.video ? { url: l.video, at: q.videoAt || 0, title: l.title } : null;
+}
+const fmtT = s => H(Math.floor(s / 60)) + ':' + H(String(s % 60).padStart(2, '0'));
 const bar = p => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`;
 
 /* ========== الموجّه ========== */
@@ -437,7 +445,7 @@ VIEWS.exam = () => {
       if (!showAns && s.elim[id]?.includes(i)) cls += ' elim';
       return `<button class="choice ${cls}" data-act="choose" data-i="${i}" ${showAns ? 'disabled' : ''}><span class="lt">${LETTERS[i]}</span><span>${math(c)}</span></button>`;
     }).join('')}
-    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${q.explainVideo ? `<div style="margin-top:8px">${videoHTML(q.explainVideo, 'شرح الحل')}</div>` : ''}</div>` : ''}
+    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.quick ? `<div class="quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${(sv => sv ? `<div id="solv-${esc(id)}" style="margin-top:8px"><button class="btn sm" data-act="solVid" data-id="${esc(id)}">🎬 شاهد شرح الحل بالفيديو${sv.at ? ' (من الدقيقة ' + fmtT(sv.at) + ')' : ''}</button></div>` : '')(solVideo(q))}</div>` : ''}
   </div>
   <div class="exam-foot">
     <button class="btn ghost" data-act="qmove" data-d="-1" ${X.qi === 0 ? 'disabled' : ''}>→ السابق</button>
@@ -608,6 +616,7 @@ const ACT = {
   quick() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'تدريب سريع', kind: 'practice', mode: 'practice', sections: [{ title: 'أسئلة متنوعة', qs: pickQs({ track: tr }, 10) }] }); },
   recurring() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'الأسئلة المتكررة', kind: 'practice', mode: 'practice', sections: [{ title: 'تجميعات', qs: pickQs({ track: tr, recurring: true }, 20) }] }); },
   topicPractice: el => startSession({ title: 'تدريب: ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: pickQs({ topic: el.dataset.topic }, 20) }] }),
+  solVid(el) { const q = C.questions.find(x => String(x.id) === el.dataset.id), sv = q && solVideo(q), box = document.getElementById('solv-' + el.dataset.id); if (sv && box) box.innerHTML = videoHTML(sv.url, 'شرح الحل', sv.at, true); },
   setPractice: el => { const k = +el.dataset.k, qs = C.questions.filter(q => q.topic === el.dataset.topic).slice(k * 20, k * 20 + 20).map(q => q.id); startSession({ title: 'تدريب ' + H(k + 1) + ': ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs }] }); }, toggleDone(el) { const id = el.dataset.id; S.done[id] ? delete S.done[id] : (S.done[id] = today()); save(); render(); if (S.done[id]) toast('أحسنت! 🎉 تدرّب الآن على الدرس'); },
   pb(el) { const k = el.dataset.k, v = el.dataset.v; PB[k] = k === 'count' ? +v : v; if (k === 'track') { PB.section = ''; PB.topic = ''; } if (k === 'section') PB.topic = ''; render(); },
   pbStart() {
