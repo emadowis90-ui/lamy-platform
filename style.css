@@ -129,3 +129,5 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 
 .quick{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:12px;padding:8px 10px;margin-top:8px}
 body.dark .quick{background:#0b3a2a;color:#a7f3d0;border-color:#14532d}
+
+.sol-steps{margin-top:10px;text-align:right}.sol-steps ol{margin:6px 0 0;padding-inline-start:26px;line-height:2.1;list-style-type:arabic-indic}.sol-steps li{margin:3px 0}.sol-ans{display:inline-block;background:#0e7a4a;color:#fff;border-radius:6px;padding:3px 7px;line-height:1.35;vertical-align:middle}
