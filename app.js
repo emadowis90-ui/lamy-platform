@@ -389,7 +389,7 @@ VIEWS.me = () => {
 function startSession({ title, kind, mode = 'exam', sections, testId }) {
   sections = sections.filter(s => s.qs.length);
   if (!sections.length) return toast('لا توجد أسئلة مطابقة لاختيارك');
-  X = { title, kind, mode, testId, si: 0, qi: 0, start: Date.now(), review: false, elimMode: false,
+  X = { title, kind, mode, testId, fbWrong: !!(testId && C.tests.find(t => t.id === testId)?.feedback === 'wrong'), si: 0, qi: 0, start: Date.now(), review: false, elimMode: false,
     secs: sections.map(s => ({ title: s.title, minutes: mode === 'exam' ? (+s.minutes || 0) : 0, left: (+s.minutes || 0) * 60, qs: s.qs, ans: {}, flags: {}, elim: {}, checked: {}, submitted: false })) };
   go('#/exam');
 }
@@ -411,11 +411,11 @@ const fmt = s => H(String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0') + ':
 VIEWS.exam = () => {
   if (!X) { setTimeout(() => go('#/tests')); return ''; }
   const s = X.secs[X.si], id = s.qs[X.qi], q = qById(id);
-  const chosen = s.ans[id], showAns = X.review || (X.mode === 'practice' && s.checked[id]);
+  const chosen = s.ans[id], showAns = X.review || ((X.mode === 'practice' || X.fbWrong) && s.checked[id]);
   const marked = S.marks.includes(id);
   const nav = s.qs.map((qid, i) => {
     let c = i === X.qi ? 'cur' : '';
-    if (X.review || (X.mode === 'practice' && s.checked[qid])) c += s.ans[qid] === qById(qid).answer ? ' right' : (s.ans[qid] != null || X.review ? ' wrong' : '');
+    if (X.review || ((X.mode === 'practice' || X.fbWrong) && s.checked[qid])) c += s.ans[qid] === qById(qid).answer ? ' right' : (s.ans[qid] != null || X.review ? ' wrong' : '');
     else if (s.ans[qid] != null) c += ' ans';
     if (s.flags[qid]) c += ' flag';
     return `<button class="${c}" data-act="qgo" data-i="${i}">${H(i + 1)}</button>`;
@@ -639,8 +639,10 @@ const ACT = {
   choose(el) {
     const s = X.secs[X.si], id = s.qs[X.qi], i = +el.dataset.i;
     if (X.elimMode) { const e = s.elim[id] ||= []; e.includes(i) ? e.splice(e.indexOf(i), 1) : e.push(i); return render(); }
+    if (X.fbWrong && s.checked[id]) return;
     s.ans[id] = i;
     if (X.mode === 'practice') s.checked[id] = true;
+    if (X.fbWrong && i !== qById(id)?.answer) { s.checked[id] = true; render(); return; }
     render();
     if (X.mode === 'exam' && X.qi < s.qs.length - 1) setTimeout(() => { X.qi++; render(); }, 280);
   },
