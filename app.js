@@ -445,7 +445,7 @@ VIEWS.exam = () => {
       if (!showAns && s.elim[id]?.includes(i)) cls += ' elim';
       return `<button class="choice ${cls}" data-act="choose" data-i="${i}" ${showAns ? 'disabled' : ''}><span class="lt">${LETTERS[i]}</span><span>${math(c)}</span></button>`;
     }).join('')}
-    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.quick ? `<div class="quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${(sv => sv ? `<div id="solv-${esc(id)}" style="margin-top:8px"><button class="btn sm" data-act="solVid" data-id="${esc(id)}">🎬 شاهد شرح الحل بالفيديو${sv.at ? ' (من الدقيقة ' + fmtT(sv.at) + ')' : ''}</button></div>` : '')(solVideo(q))}</div>` : ''}
+    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.quick ? `<div class="quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${q.explainImage ? `<img class="qimg" src="${esc(safeUrl(q.explainImage))}" alt="خطوات الحل" loading="lazy">` : ''}${(sv => sv ? `<div id="solv-${esc(id)}" style="margin-top:8px"><button class="btn sm" data-act="solVid" data-id="${esc(id)}">🎬 شاهد شرح الحل بالفيديو${sv.at ? ' (من الدقيقة ' + fmtT(sv.at) + ')' : ''}</button></div>` : '')(solVideo(q))}</div>` : ''}
   </div>
   <div class="exam-foot">
     <button class="btn ghost" data-act="qmove" data-d="-1" ${X.qi === 0 ? 'disabled' : ''}>→ السابق</button>
