@@ -108,7 +108,7 @@ function overall() {
   return { c, t, pct: t ? Math.round(c / t * 100) : 0 };
 }
 function predicted() {
-  const ex = S.history.filter(h => h.kind !== 'practice').slice(-5);
+  const ex = S.history.filter(h => h.kind !== 'practice' && h.kind !== 'challenge').slice(-5);
   if (!ex.length) return null;
   let w = 0, s = 0; ex.forEach((h, i) => { w += i + 1; s += (i + 1) * h.pct; });
   return Math.round(s / w);
@@ -242,11 +242,11 @@ function weakCard() {
     <button class="btn ghost sm" data-act="topicPractice" data-topic="${esc(t.topic)}">تدرّب ${H(t.pct)}٪</button></div>`).join('')}</div>`;
 }
 
-VIEWS.learn = (tid) => {
+const VIEWS_old_learn = (tid) => {
   tid ||= S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
   const t = track(tid);
   return `
-  <div class="seg">${C.tracks.map(x => `<button class="${x.id === tid ? 'on' : ''}" data-act="nav" data-h="#/learn/${x.id}">${x.icon || ''} ${esc(x.name)}</button>`).join('')}</div>
+  <div class="seg">${C.tracks.map(x => `<button class="${x.id === tid ? 'on' : ''}" data-act="nav" data-h="#/lessons/${x.id}">${x.icon || ''} ${esc(x.name)}</button>`).join('')}</div>
   ${t.sections.map(s => {
     const ls = s.units.flatMap(u => u.lessons), d = ls.filter(l => S.done[l.id]).length;
     return `<a class="list-item" href="#/section/${t.id}/${s.id}"><div class="ic">${s.icon || '📘'}</div><div class="grow"><b>${esc(s.name)}</b><span class="small muted">${H(ls.length)} درس · ${H(d)} مكتمل</span>${bar(ls.length ? d / ls.length * 100 : 0)}</div><span>‹</span></a>`;
@@ -282,7 +282,7 @@ VIEWS.lesson = (id) => {
 };
 
 let PB = { track: null, section: '', topic: '', count: 10, mode: 'practice', filter: 'all' };
-VIEWS.practice = () => {
+const VIEWS_old_practice = () => {
   PB.track ||= S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
   const t = track(PB.track);
   const tops = topicsOf(PB.track, PB.section);
@@ -484,6 +484,8 @@ function finish() {
   X.result = { c, t, pct, bySec, byTopic, secs: Math.round((Date.now() - X.start) / 1000) };
   S.history.push({ title: X.title, kind: X.kind, testId: X.testId, date: today(), c, t, pct });
   if (S.history.length > 200) S.history = S.history.slice(-200);
+  if (X.modelKey) { S.models ||= {}; S.models[X.modelKey] = pct; }
+  if (X.kind === 'challenge') { S.challenge ||= {}; S.challenge[today()] = c; }
   if (X.kind === 'placement') {
     S.level = pct < 50 ? 'مبتدئ — تأسيس' : pct < 80 ? 'متقدم — تدريب' : 'محترف — تجميعات';
     S.profile.goal = pct < 50 ? 20 : pct < 80 ? 30 : 40;
@@ -599,11 +601,12 @@ const ACT = {
     modal(`<h3>تعديل بياناتي</h3><label>الاسم</label><input id="epName" value="${esc(p.name)}">
     <label>المسار</label><select id="epTrack"><option value="qudurat">القدرات</option><option value="tahsili">التحصيلي</option><option value="both">الاثنين</option></select>
     <label>موعد الاختبار</label><input type="date" id="epDate" value="${esc(p.date || '')}">
-    <label>الهدف اليومي</label><input type="number" id="epGoal" value="${p.goal || 20}" min="5" max="200">
+    <label>الهدف اليومي (عدد الأسئلة)</label><input type="number" id="epGoal" value="${p.goal || 20}" min="5" max="200">
+    <label>الدرجة التي تستهدفها</label><input type="number" id="epTarget" value="${p.target || 75}" min="40" max="100">
     <button class="btn block" style="margin-top:14px" data-act="epSave">حفظ</button>`);
     $('#epTrack').value = p.track;
   },
-  epSave() { Object.assign(S.profile, { name: $('#epName').value.trim() || S.profile.name, track: $('#epTrack').value, date: $('#epDate').value, goal: +$('#epGoal').value || 20 }); save(); closeModal(); render(); },
+  epSave() { Object.assign(S.profile, { name: $('#epName').value.trim() || S.profile.name, track: $('#epTrack').value, date: $('#epDate').value, goal: +$('#epGoal').value || 20, target: +$('#epTarget').value || 75 }); save(); closeModal(); render(); },
   placement() {
     const qq = C.questions.filter(q => q.track === 'qudurat');
     const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
@@ -679,6 +682,262 @@ document.addEventListener('change', e => {
   S.settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save(); applySettings();
   if (k === 'hindi') render();
   if (k === 'remindOn' || k === 'remind') setupReminder();
+});
+
+/* =====================================================================
+   الواجهة الجديدة: الرئيسية، التدريب (ذاكر)، الاختبارات (اختبر)، الدروس (فيديوهات)
+   ===================================================================== */
+const TG_URL = 'https://t.me/+VGFc6X9ZTKhlOGU8';
+const myTrack = () => S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
+const ytId = u => (String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/) || [])[1];
+const thumbHTML = (url, title) => { const id = ytId(url); return id ? `<img class="thumb" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${esc(title)}" loading="lazy">` : `<div class="thumb ph">🎬</div>`; };
+// عشوائية ثابتة: نفس الترتيب لكل الطلاب (للنماذج وتحدي اليوم)
+function seeded(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+const sShuffle = (a, seed) => { const r = seeded(seed); a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// الأسئلة التي لم تُحل أولاً
+const unsolvedFirst = (pool, n) => { const u = shuffle(pool.filter(q => !S.ans[q.id])), d = shuffle(pool.filter(q => S.ans[q.id])); return u.concat(d).slice(0, n).map(q => q.id); };
+const isGroupTopic = t => /الأقسام الأكثر تكرار|^اختبار الدرس/.test(t || '');
+const secPool = (tid, sid) => C.questions.filter(q => q.track === tid && (!sid || q.section === sid));
+function accOf(qs) { let c = 0, t = 0, n = 0; for (const q of qs) { const a = S.ans[q.id]; if (a) { n++; c += a.c; t += a.c + a.w; } } return { n, pct: t ? Math.round(c / t * 100) : null }; }
+function skillsOf(tid, sid) {
+  const m = {};
+  for (const q of secPool(tid, sid)) { if (isGroupTopic(q.topic)) continue; (m[q.topic || 'عام'] ||= []).push(q); }
+  return Object.entries(m).map(([topic, qs]) => ({ topic, qs, ...accOf(qs) })).sort((a, b) => b.qs.length - a.qs.length);
+}
+function weakTopics(tid, sid) { return skillsOf(tid, sid).filter(s => s.n >= 2 && s.pct < 70).sort((a, b) => a.pct - b.pct); }
+// الدرجة المتوقعة: متوسط دقتك في كل قسم (مع نتائج الاختبارات إن وجدت)
+function expected() {
+  const tid = myTrack(), t = track(tid), parts = (t?.sections || []).map(s => ({ s, ...accOf(secPool(tid, s.id)) }));
+  const has = parts.filter(p => p.pct != null), n = parts.reduce((a, p) => a + p.n, 0);
+  if (!has.length) return { score: null, parts, n };
+  let score = Math.round(has.reduce((a, p) => a + p.pct, 0) / has.length);
+  const pr = predicted(); if (pr != null) score = Math.round((score + pr) / 2);
+  return { score, parts, n };
+}
+const ST = () => { S.challenge ||= {}; S.models ||= {}; S.rev ||= {}; return S; };
+// تحدي اليوم: ٥ أسئلة متكررة ثابتة لكل الطلاب في نفس اليوم
+function challengeQs() { const pool = secPool(myTrack()).filter(q => q.recurring && !q.image); const p = pool.length >= 5 ? pool : secPool(myTrack()); return sShuffle(p, 'ch-' + today()).slice(0, 5).map(q => q.id); }
+function planTasks() {
+  ST(); const goal = S.profile.goal || 20, done = S.days[today()] || 0, mist = Object.keys(S.mistakes).length;
+  return [
+    { ok: done >= goal, ic: '✍️', t: `حلّ ${H(goal)} سؤالًا`, d: `حللت ${H(Math.min(done, goal))} من ${H(goal)}`, act: 'focusGo' },
+    { ok: S.challenge[today()] != null, ic: '🎯', t: 'تحدي اليوم', d: '٥ أسئلة من الأكثر تكرارًا', act: 'challenge' },
+    { ok: !mist || S.rev[today()], ic: '🩹', t: 'راجع أخطاءك', d: mist ? `${H(mist)} سؤال بانتظارك` : 'لا توجد أخطاء 🎉', act: 'revToday' },
+    { ok: Object.values(S.done).includes(today()), ic: '🎬', t: 'شاهد درسًا', d: 'درس واحد من التأسيس', act: 'nextLesson' }
+  ];
+}
+function focusInfo() {
+  const tid = myTrack(), w = weakTopics(tid)[0];
+  if (w) return { title: 'تابع: نقاط ضعفك', sub: `${esc(w.topic)}: حللت ${H(w.n)} من ${H(w.qs.length)} سؤالًا`, topic: w.topic };
+  const rec = secPool(tid).filter(q => q.recurring), solved = rec.filter(q => S.ans[q.id]).length;
+  if (rec.length) return { title: 'تابع: الأكثر تكرارًا', sub: `حللت ${H(solved)} من ${H(rec.length)} سؤالًا`, recurring: true };
+  return { title: 'تابع التدريب', sub: 'أسئلة متنوعة من بنك الأسئلة' };
+}
+const featCard = (ic, cls, title, sub, href, badge = '', act = '') => `<${act ? 'button' : 'a'} class="feat" ${act ? `data-act="${act}"` : `href="${href}"`}>
+  <span class="fic ${cls}">${ic}</span><span class="grow"><b>${title}</b><span class="small muted">${sub}</span></span>${badge}<span class="chev">‹</span></${act ? 'button' : 'a'}>`;
+
+VIEWS.home = () => {
+  ST();
+  const p = S.profile, done = S.days[today()] || 0, goal = p.goal || 20, pct = Math.min(100, Math.round(done / goal * 100));
+  const tid = myTrack(), f = focusInfo(), mist = Object.keys(S.mistakes).filter(qById).length;
+  let days = null; if (p.date) { const d = Math.ceil((new Date(p.date) - new Date(today())) / 864e5); if (d >= 0) days = d; }
+  const tasks = planTasks(), tdone = tasks.filter(t => t.ok).length;
+  const lessons = allLessons().filter(l => p.track === 'both' || l.track === tid), vids = lessons.filter(l => l.video);
+  const recQ = secPool(tid).filter(q => /^aks/.test(q.id)), recSecs = new Set(recQ.map(q => (q.text.match(/القسم\s*([٠-٩\d]+)/) || [])[1]).filter(Boolean)).size;
+  const ch = S.challenge[today()], ex = expected(), target = p.target || 75, wa = C.settings.whatsapp;
+  const newVid = vids[vids.length - 1];
+  return `
+  <div class="greet"><b>مرحبًا ${esc(p.name)} 👋</b>${days != null ? `<span class="muted"> · باقي ${H(days)} ${days === 1 ? 'يوم' : 'يومًا'} على اختبارك</span>` : ''}</div>
+  <div class="card dash">
+    <div class="row between" style="align-items:flex-start">
+      <div class="grow"><div class="goal">هدف اليوم: ${H(goal)} سؤالًا</div><h2>${f.title}</h2><p>${f.sub}</p></div>
+      <div class="ring big" style="--p:${pct}"><span>${H(done)}<small>من ${H(goal)}</small></span></div>
+    </div>
+    <button class="btn block white" data-act="focusGo">تابع ‹</button>
+  </div>
+  ${days != null ? featCard('🎯', 'teal', `خطتك: باقي ${H(days)} ${days === 1 ? 'يوم' : 'أيام'}`, `مهام اليوم: أنجزت ${H(tdone)} من ${H(tasks.length)}`, '#/plan')
+    : featCard('📅', 'teal', 'حدّد موعد اختبارك', 'نرسم لك خطة يومية حتى يوم الاختبار', '', '', 'editProfile')}
+  ${recQ.length ? featCard('🔥', 'red', 'الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها · ${H(recQ.length)} سؤالًا بالحل`, '#/recur', '<span class="badge new">جديد</span>') : ''}
+  ${mist ? featCard('🔄', 'orange', 'راجع أخطاءك', 'أسئلة أخطأت فيها وحان وقت مراجعتها', '#/review', `<span class="badge num">${H(mist)}</span>`) : ''}
+  ${featCard('📘', 'blue', 'التأسيس — ابدأ من الصفر', `${H(lessons.length)} درسًا بالترتيب · ${H(vids.length)} درسًا بالفيديو`, '#/lessons', '', '').replace('class="feat"', 'class="feat hl"')}
+  <div class="promo tg"><span class="fic big">✈️</span><div class="grow"><b>ملفات وكتب مجانية على تليجرام</b><span class="small">ملازم PDF بالحل وأسئلة متكررة أولًا بأول</span></div><a class="btn sm" href="${TG_URL}" target="_blank" rel="noopener">انضم</a></div>
+  ${wa ? `<div class="promo help"><span class="fic big">🤝</span><div class="grow"><b>ساعدنا نحدّث الأسئلة المتكررة</b><span class="small">اختبرت قريب؟ أرسل لنا الأسئلة التي تتذكرها ليستفيد غيرك</span></div><a class="btn sm acc" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent('السلام عليكم، اختبرت قريبًا وهذه أسئلة أتذكرها:')}" target="_blank" rel="noopener">شارك</a></div>` : ''}
+  <div class="card">
+    <div class="row"><span class="fic gold">🎯</span><div class="grow"><b style="font-size:18px">تحدي اليوم</b><div class="small muted">٥ أسئلة من الأكثر تكرارًا · الأسئلة نفسها لجميع الطلاب اليوم</div></div></div>
+    ${ch != null ? `<div class="row between" style="margin-top:10px"><span class="pill ${ch >= 4 ? 'ok' : ch <= 2 ? 'bad' : ''}">نتيجتك: ${H(ch)} من ٥</span><button class="btn ghost sm" data-act="challenge">أعد التحدي</button></div>`
+      : `<button class="btn block acc" style="margin-top:12px" data-act="challenge">ابدأ التحدي</button>`}
+  </div>
+  <a class="card row expect" href="#/stats">
+    <div class="ring big green" style="--p:${ex.score ?? 0}"><span>${ex.score != null ? H(ex.score) : '—'}</span></div>
+    <div class="grow"><b style="font-size:18px">درجتك المتوقعة</b>
+      <div class="small muted">${ex.parts.map(x => `${esc(x.s.name)} ${x.pct != null ? H(x.pct) : '—'}`).join(' • ')} • هدفك ${H(target)}</div>
+      ${ex.n < 20 ? `<div class="small" style="color:var(--ok);font-weight:700">حلّ ${H(20 - ex.n)} سؤالًا ليصبح التقدير أدق</div>` : ''}</div><span class="chev">‹</span></a>
+  ${newVid ? `<a class="card newvid" href="#/lesson/${newVid.id}"><div class="grow"><b class="small" style="color:var(--bad)">جديد في الفيديوهات</b><h3 style="margin:4px 0">${esc(newVid.title)}</h3><span class="small muted">شاهد الدرس ثم تدرّب ▶</span></div>${thumbHTML(newVid.video, newVid.title)}</a>` : ''}
+  ${!S.level ? `<div class="card row between"><div><b>🎯 اختبار تحديد المستوى</b><div class="small muted">يكشف نقاط ضعفك ويحدد مستواك</div></div><button class="btn acc sm" data-act="placement">ابدأ</button></div>` : ''}
+  <h3>ابدأ بسرعة</h3>
+  <div class="grid3 m4">
+    <button class="tile" data-act="quick"><span class="ic">⚡</span>تدريب سريع<small>١٠ أسئلة</small></button>
+    <a class="tile" href="#/practice"><span class="ic">✍️</span>ذاكر<small>حسب المهارة</small></a>
+    <a class="tile" href="#/tests"><span class="ic">⏱️</span>اختبر<small>نماذج محاكية</small></a>
+    <a class="tile" href="#/learn"><span class="ic">🎬</span>فيديوهات<small>شرح وحيل</small></a>
+    <a class="tile" href="#/pdfs"><span class="ic">📄</span>الملازم<small>PDF</small></a>
+    <a class="tile" href="#/school"><span class="ic">🏫</span>مدرسة لامي<small>الدورات الحضورية</small></a>
+  </div>`;
+};
+
+VIEWS.plan = () => {
+  const p = S.profile, tasks = planTasks();
+  const d = p.date ? Math.ceil((new Date(p.date) - new Date(today())) / 864e5) : null;
+  return `<div class="card hero"><h2>🎯 خطتك اليومية</h2><p>${d != null && d >= 0 ? `باقي ${H(d)} يومًا على اختبارك` : 'حدّد موعد اختبارك من «تعديل بياناتي»'} · أنجزت ${H(tasks.filter(t => t.ok).length)} من ${H(tasks.length)}</p></div>
+  ${tasks.map(t => `<div class="list-item ${t.ok ? 'done' : ''}"><div class="ic">${t.ok ? '✅' : t.ic}</div><div class="grow"><b>${t.t}</b><span class="small muted">${t.d}</span></div>${t.ok ? '<span class="pill ok">تم</span>' : `<button class="btn sm" data-act="${t.act}">ابدأ</button>`}</div>`).join('')}
+  <button class="btn ghost block" data-act="editProfile">📅 تعديل موعد الاختبار والهدف اليومي</button>`;
+};
+
+/* ---------- التدريب (ذاكر) ---------- */
+VIEWS.practice = (sid) => {
+  ST();
+  const tid = myTrack(), t = track(tid); sid = section(tid, sid) ? sid : t.sections[0]?.id;
+  const sec = section(tid, sid), pool = secPool(tid, sid), lessons = allLessons().filter(l => l.track === tid);
+  const rec = pool.filter(q => q.recurring), recDone = rec.filter(q => S.ans[q.id]).length;
+  const aks = pool.filter(q => /^aks/.test(q.id)), recSecs = new Set(aks.map(q => (q.text.match(/القسم\s*([٠-٩\d]+)/) || [])[1]).filter(Boolean)).size;
+  const weak = weakTopics(tid, sid), mist = Object.keys(S.mistakes).filter(id => { const q = qById(id); return q && q.track === tid && q.section === sid; }).length;
+  const skills = skillsOf(tid, sid);
+  return `
+  <div class="pagehead"><h1>ذاكر</h1><p class="muted">شرح بعد كل سؤال · على راحتك</p></div>
+  <div class="seg big">${t.sections.map(s => `<button class="${s.id === sid ? 'on' : ''}" data-act="nav" data-h="#/practice/${s.id}">${esc(s.name)}</button>`).join('')}</div>
+  ${featCard('📘', 'blue', 'التأسيس — ابدأ من الصفر', `${H(lessons.length)} درسًا بالترتيب · ${H(lessons.filter(l => l.video).length)} بالفيديو`, '#/lessons').replace('class="feat"', 'class="feat hl"')}
+  ${aks.length ? featCard('🔥', 'red', '🔴 الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها المتداولة · أسئلة بالحل خطوة بخطوة`, '#/recur', '<span class="badge new">جديد</span>') : ''}
+  ${C.pdfs.length ? featCard('📖', 'teal', 'ملفات للتحميل', `${H(C.pdfs.length)} ملفًا PDF مجانيًا`, '#/pdfs', '<span class="badge new g">جديد</span>') : ''}
+  ${rec.length ? `<div class="card"><div class="row"><span class="fic orange">🔥</span><div class="grow"><b style="font-size:18px">الأكثر تكرارًا في ${esc(sec.name.replace(/^ال/, ''))}</b><div class="small muted">الأسئلة الأكثر ورودًا في الاختبارات</div></div></div>
+    ${bar(recDone / rec.length * 100)}<div class="small" style="margin:6px 0 10px;font-weight:700">حللت ${H(recDone)} من ${H(rec.length)} سؤالًا · كل جولة ٢٠ سؤالًا جديدًا</div>
+    <button class="btn block" data-act="recRound" data-s="${sid}">${recDone ? 'تابع الجولة التالية' : 'ابدأ الجولة الأولى'}</button></div>` : ''}
+  ${weak.length ? featCard('🎯', 'red', 'ركّز على نقاط ضعفك', weak.slice(0, 2).map(w => esc(w.topic)).join(' و'), '', '', 'weakGo') : ''}
+  ${featCard('🔄', 'orange', 'أخطائي', mist ? `حان وقت مراجعة ${H(mist)} ${mist === 1 ? 'سؤال' : 'أسئلة'}` : 'لا توجد أخطاء محفوظة', '#/review', mist ? `<span class="badge num">${H(mist)}</span>` : '')}
+  <h3 class="muted">حسب المهارة</h3>
+  ${skills.length ? skills.map(s => `<button class="feat skill" data-act="skillGo" data-topic="${esc(s.topic)}">
+    <span class="fic soft">${skillIcon(s.topic)}</span><span class="grow"><b>${esc(s.topic)}</b><span class="small muted">${H(s.qs.length)} سؤالًا · ${s.pct != null ? 'دقتك ' + H(s.pct) + '٪' : 'لم تبدأ بعد'}</span>${bar(s.n / s.qs.length * 100)}</span><span class="chev">‹</span></button>`).join('')
+    : '<div class="empty"><div class="ic">⏳</div>أسئلة هذا القسم قريبًا</div>'}
+  ${featCard('🛠️', 'soft', 'تدريب مخصّص', 'اختر القسم والموضوع وعدد الأسئلة بنفسك', '#/custom')}`;
+};
+function skillIcon(t) {
+  const m = [[/نسب|مئوي/, '٪'], [/جبر|معادل|متغير/, '𝑥'], [/هندس|مضلع|مساح/, '📐'], [/مقارن/, '⚖️'], [/إحصاء|احتمال|متوسط/, '📊'], [/دوري|أنماط|متتابع/, '🔁'], [/عد|حياتي|منطق/, '🧠'], [/كسور|قسمة|تبسيط|عشري|مضاعف/, '➗'], [/ترتيب|جمع|عمليات/, '➕'], [/أسس|جذور/, '√'], [/تناظر/, '🔗'], [/استيعاب|مقروء/, '📖'], [/إكمال/, '✍️'], [/خطأ/, '🔍'], [/شاذ/, '🧩']];
+  return (m.find(([r]) => r.test(t)) || [, '📝'])[1];
+}
+VIEWS.custom = () => { const h = VIEWS_old_practice(); return h; };
+
+VIEWS.recur = () => {
+  const tid = myTrack();
+  const groups = [...new Set(secPool(tid).filter(q => /^aks/.test(q.id)).map(q => q.topic))];
+  return `<div class="card hero"><h2>🔴 الأقسام الأكثر تكرارًا</h2><p>أسئلة الأقسام المتداولة بأرقامها، مع الحل خطوة بخطوة والطريقة السريعة</p></div>
+  ${groups.map(g => {
+    const qs = C.questions.filter(q => q.topic === g), d = qs.filter(q => S.ans[q.id]).length;
+    const n = g.match(/المجموعة\s*([٠-٩\d]+)/)?.[1] || '';
+    const tests = C.tests.filter(t => t.sections.some(s => (s.qids || []).some(id => qs[0] && String(id).split('-')[0] === String(qs[0].id).split('-')[0])));
+    const range = tests.map(t => t.desc?.split('·')[0]?.trim()).filter(Boolean);
+    return `<div class="card"><div class="row between"><div><b>المجموعة ${H(n)}</b><div class="small muted">${range.length ? esc(range.join(' و')) + ' · ' : ''}${H(qs.length)} سؤالًا</div></div><span class="pill ${d === qs.length ? 'ok' : ''}">${H(d)}/${H(qs.length)}</span></div>
+      ${bar(d / qs.length * 100)}
+      <div class="row wrap" style="margin-top:10px"><button class="btn sm" data-act="topicRound" data-topic="${esc(g)}">✍️ تدرّب (٢٠ سؤالًا)</button>${tests.map((t, i) => `<button class="btn ghost sm" data-act="startTest" data-id="${t.id}">📝 الاختبار ${['الأول', 'الثاني', 'الثالث'][i] || H(i + 1)}</button>`).join('')}</div></div>`;
+  }).join('') || '<div class="empty">قريبًا</div>'}`;
+};
+
+/* ---------- الاختبارات (اختبر) ---------- */
+const MODEL_N = 30, SEC_Q = 24, SEC_MIN = 25;
+function modelSets(mode) {
+  const tid = myTrack(), t = track(tid);
+  const ids = (sid) => sShuffle(secPool(tid, sid).filter(q => !/^b\d+l\d+t/.test(q.id)), `models-${tid}-${sid}-v1`);
+  if (tid === 'qudurat') {
+    const qn = ids('quant'), vb = ids('verbal'), per = SEC_Q * 2;
+    const mk = (pool, k, label) => [0, 1].map(j => ({ title: `القسم ${['الأول', 'الثاني', 'الثالث', 'الرابع'][j]} — ${label}`, minutes: SEC_MIN, qs: pool.slice(k * per + j * SEC_Q, k * per + (j + 1) * SEC_Q).map(q => q.id) }));
+    if (mode === 'quant') return Array.from({ length: Math.min(MODEL_N, Math.floor(qn.length / per)) }, (_, k) => mk(qn, k, 'كمي'));
+    if (mode === 'verbal') return Array.from({ length: Math.min(MODEL_N, Math.floor(vb.length / per)) }, (_, k) => mk(vb, k, 'لفظي'));
+    const n = Math.min(MODEL_N, Math.floor(qn.length / per), Math.floor(vb.length / per));
+    return Array.from({ length: n }, (_, k) => { const a = mk(qn, k, 'كمي'), b = mk(vb, k, 'لفظي'); return [a[0], b[0], a[1], b[1]].map((s, j) => ({ ...s, title: `القسم ${['الأول', 'الثاني', 'الثالث', 'الرابع'][j]} — ${s.title.split('— ')[1]}` })); });
+  }
+  const all = sShuffle(secPool(tid), `models-${tid}-v1`), per = SEC_Q;
+  return Array.from({ length: Math.min(MODEL_N, Math.floor(all.length / per)) }, (_, k) => [{ title: 'القسم الأول', minutes: SEC_MIN, qs: all.slice(k * per, (k + 1) * per).map(q => q.id) }]);
+}
+const MODE_NAME = { full: 'الاختبار الكامل', quant: 'كمي فقط', verbal: 'لفظي فقط', all: 'نماذج التحصيلي' };
+const MODE_SHORT = { full: 'كامل', quant: 'كمي', verbal: 'لفظي', all: 'تحصيلي' };
+VIEWS.tests = (mode) => {
+  ST();
+  const tid = myTrack(), modes = tid === 'qudurat' ? ['full', 'quant', 'verbal'] : ['all'];
+  mode = modes.includes(mode) ? mode : (tid === 'qudurat' ? 'quant' : 'all');
+  const sets = modelSets(mode), key = k => `${tid}-${mode}-${k}`;
+  const fin = sets.filter((_, k) => S.models[key(k)] != null).length, nextK = sets.findIndex((_, k) => S.models[key(k)] == null);
+  const per = sets[0]?.reduce((a, s) => a + s.qs.length, 0) || 0, nsec = sets[0]?.length || 0;
+  const pr = expected().score;
+  return `
+  <div class="pagehead"><h1>اختبر نفسك</h1><p class="muted">مثل الاختبار الحقيقي: تظهر الإجابات في النهاية</p></div>
+  ${modes.length > 1 ? `<div class="seg pill3">${modes.map(m => `<button class="${m === mode ? 'on' : ''}" data-act="nav" data-h="#/tests/${m}">${MODE_NAME[m]}</button>`).join('')}</div>` : ''}
+  ${sets.length ? `<div class="card dash">
+    <div class="row between" style="align-items:flex-start"><span class="fic glass">⏱️</span><span class="pill gold">${MODE_NAME[mode]}</span></div>
+    <h2 style="margin-top:14px">نماذج ${mode === 'full' ? 'الاختبار الكامل' : MODE_NAME[mode].replace(' فقط', '')}</h2>
+    <p>${H(sets.length)} نموذجًا · كل نموذج ${H(per)} سؤالًا في ${H(nsec)} ${nsec === 2 ? 'قسمين' : 'أقسام'} × ${H(SEC_MIN)} دقيقة · بدون رجوع للقسم السابق، مثل الاختبار المحوسب</p>
+    <div class="bar light"><i style="width:${fin / sets.length * 100}%"></i></div><p class="small" style="margin-top:6px">أنهيت ${H(fin)} من ${H(sets.length)} نموذجًا</p>
+    ${nextK >= 0 ? `<button class="btn block acc" style="margin-top:10px" data-act="model" data-m="${mode}" data-k="${nextK}">ابدأ نموذج ${MODE_SHORT[mode]} ${H(nextK + 1)}</button>` : '<div class="pill ok" style="margin-top:10px">🏆 أنهيت كل النماذج</div>'}
+  </div>
+  <h3 class="muted">كل النماذج</h3>
+  <div class="mgrid">${sets.map((_, k) => { const r = S.models[key(k)]; return `<button class="${r != null ? 'did' : k === nextK ? 'cur' : ''}" data-act="model" data-m="${mode}" data-k="${k}"><b>${H(k + 1)}</b>${r != null ? `<small>${H(r)}٪</small>` : k === nextK ? '<small>ابدأ</small>' : ''}</button>`; }).join('')}</div>`
+  : `<div class="card empty"><div class="ic">⏳</div><b>${MODE_NAME[mode]}: قريبًا</b><div class="small muted">نضيف أسئلة ${mode === 'verbal' || mode === 'full' ? 'اللفظي' : ''} أولًا بأول</div></div>`}
+  <div class="grid2">
+    <button class="card tcard" data-act="simMode" data-m="${mode}"><span class="fic soft">🗂️</span><b>محاكي ${mode === 'full' ? 'كامل' : MODE_SHORT[mode]} عشوائي</b><span class="small muted">${H(mode === 'full' ? SEC_Q * 4 : SEC_Q * 2)} سؤالًا · أسئلة جديدة كل مرة، والتي لم تحلّها أولًا</span></button>
+    <button class="card tcard" data-act="oneSec" data-m="${mode}"><span class="fic soft">⚡</span><b>قسم واحد (${H(SEC_Q)} سؤالًا)</b><span class="small muted">${mode === 'full' ? 'كمي ولفظي' : MODE_SHORT[mode] + ' فقط'} · ${H(SEC_MIN)} دقيقة</span></button>
+  </div>
+  <button class="card tcard wide" data-act="placement"><span class="fic soft">🎯</span><span class="grow"><b>تحديد المستوى</b><span class="small muted">${S.level ? 'مستواك الحالي: ' + esc(S.level) : 'اعرف درجتك المتوقعة'}</span></span></button>
+  <div class="card"><b style="font-size:18px">آخر تقدير لدرجتك: ${pr != null ? H(pr) : '—'}</b><p class="small muted">كل اختبار يحدّث التقدير. اختبر نفسك مرة كل أسبوع وتابع تحسّن درجتك.</p><a href="#/stats" style="color:var(--pri);font-weight:700">اعرض تقدمك بالتفصيل ›</a></div>
+  <h3>اختبارات المنصة</h3>
+  ${C.tests.map(t => {
+    const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct));
+    return `<div class="list-item"><div class="ic">📝</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(t.sections.length)} قسم · ${H(t.sections.reduce((a, s) => a + (+s.minutes || 0), 0))} دقيقة${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''}</span></div><button class="btn sm" data-act="startTest" data-id="${t.id}">ابدأ</button></div>`;
+  }).join('') || '<div class="empty">لا توجد اختبارات بعد</div>'}
+  ${histList(8)}`;
+};
+
+/* ---------- الدروس (فيديوهات) ---------- */
+VIEWS.learn = (sid) => {
+  const tid = myTrack(), t = track(tid), lessons = allLessons().filter(l => S.profile.track === 'both' || l.track === tid);
+  const tricks = C.tricks.filter(x => x.video);
+  const items = lessons.filter(l => l.video && (!sid || l.section === sid));
+  return `
+  <div class="pagehead"><h1>فيديوهات</h1><p class="muted">شرح الدروس وحيل الحل السريع، وبعدها جرّب على أسئلتها</p></div>
+  <div class="grid2">
+    <a class="bigbtn" href="#/lessons">📘 دروس التأسيس (${H(lessons.length)})</a>
+    <a class="bigbtn orange" href="#/tricks">⚡ حيل سريعة ${tricks.length ? '(' + H(tricks.length) + ')' : '· قريبًا'}</a>
+  </div>
+  <div class="chips round"><button class="chip ${!sid ? 'on' : ''}" data-act="nav" data-h="#/learn">الكل</button>${t.sections.map(s => `<button class="chip ${s.id === sid ? 'on' : ''}" data-act="nav" data-h="#/learn/${s.id}">${esc(s.name)}</button>`).join('')}</div>
+  <div class="vgrid">${items.map(l => {
+    const qn = C.questions.filter(q => q.topic === l.topic).length;
+    return `<div class="vcard"><a href="#/lesson/${l.id}" class="vthumb">${thumbHTML(l.video, l.title)}<span class="play">▶</span><span class="tag">${esc(l.sectionName.replace(/^ال/, ''))}</span></a>
+      <div class="vbody"><b>${esc(l.title)}</b><span class="small muted">${H(esc((l.desc || l.unitName || '').slice(0, 70)))}</span></div>
+      ${qn ? `<button class="vbtn" data-act="oneQ" data-topic="${esc(l.topic)}">طبّق على سؤال واحد</button>` : ''}</div>`;
+  }).join('') || '<div class="empty">فيديوهات هذا القسم قريبًا</div>'}</div>`;
+};
+VIEWS.lessons = (tid) => VIEWS_old_learn(tid);
+
+/* ---------- الأوامر الجديدة ---------- */
+Object.assign(ACT, {
+  focusGo() {
+    const f = focusInfo(), tid = myTrack();
+    if (f.topic) return startSession({ title: 'تدريب: ' + f.topic, kind: 'practice', mode: 'practice', sections: [{ title: f.topic, qs: unsolvedFirst(C.questions.filter(q => q.topic === f.topic), S.profile.goal || 20) }] });
+    if (f.recurring) return startSession({ title: 'الأكثر تكرارًا', kind: 'practice', mode: 'practice', sections: [{ title: 'جولة', qs: unsolvedFirst(secPool(tid).filter(q => q.recurring), 20) }] });
+    ACT.quick();
+  },
+  challenge() { startSession({ title: 'تحدي اليوم', kind: 'challenge', mode: 'practice', sections: [{ title: 'تحدي ' + H(today()), qs: challengeQs() }] }); },
+  revToday() { ST(); S.rev[today()] = 1; save(); go('#/review'); },
+  nextLesson() { const tid = myTrack(), l = allLessons().find(x => x.track === tid && x.video && !S.done[x.id]) || allLessons().find(x => x.video); l ? go('#/lesson/' + l.id) : go('#/lessons'); },
+  recRound(el) { const tid = myTrack(); startSession({ title: 'الأكثر تكرارًا — جولة جديدة', kind: 'practice', mode: 'practice', sections: [{ title: 'جولة ٢٠ سؤالًا', qs: unsolvedFirst(secPool(tid, el.dataset.s).filter(q => q.recurring), 20) }] }); },
+  topicRound: el => startSession({ title: el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: 'جولة ٢٠ سؤالًا', qs: unsolvedFirst(C.questions.filter(q => q.topic === el.dataset.topic), 20) }] }),
+  skillGo: el => startSession({ title: 'تدريب: ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: unsolvedFirst(C.questions.filter(q => q.topic === el.dataset.topic), 20) }] }),
+  weakGo() { const sid = (location.hash.split('/')[2]) || track(myTrack()).sections[0].id, w = weakTopics(myTrack(), sid).slice(0, 3).map(x => x.topic); startSession({ title: 'ركّز على نقاط ضعفك', kind: 'practice', mode: 'practice', sections: [{ title: 'نقاط الضعف', qs: unsolvedFirst(C.questions.filter(q => w.includes(q.topic)), 20) }] }); },
+  oneQ: el => startSession({ title: 'طبّق الحيلة', kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: unsolvedFirst(C.questions.filter(q => q.topic === el.dataset.topic), 1) }] }),
+  model(el) { const m = el.dataset.m, k = +el.dataset.k, secs = modelSets(m)[k]; if (!secs) return; startSession({ title: `نموذج ${MODE_SHORT[m]} ${H(k + 1)}`, kind: 'model', sections: secs.map(s => ({ ...s })) }); X.modelKey = `${myTrack()}-${m}-${k}`; },
+  simMode(el) {
+    const m = el.dataset.m, tid = myTrack(), sec = sid => ({ title: '', minutes: SEC_MIN, qs: unsolvedFirst(secPool(tid, sid), SEC_Q) });
+    const order = m === 'full' ? ['quant', 'verbal', 'quant', 'verbal'] : m === 'all' ? [''] : [m, m];
+    const used = new Set(), secs = order.map((sid, j) => { const p = secPool(tid, sid || undefined).filter(q => !used.has(q.id)); const qs = unsolvedFirst(p, SEC_Q); qs.forEach(id => used.add(id)); return { title: `القسم ${['الأول', 'الثاني', 'الثالث', 'الرابع'][j]}${sid ? ' — ' + (section(tid, sid)?.name || '') : ''}`, minutes: SEC_MIN, qs }; });
+    startSession({ title: 'محاكي عشوائي — ' + MODE_NAME[m], kind: 'sim', sections: secs });
+  },
+  oneSec(el) { const m = el.dataset.m, tid = myTrack(), pool = m === 'full' || m === 'all' ? secPool(tid) : secPool(tid, m); startSession({ title: 'قسم واحد — ' + MODE_NAME[m], kind: 'sim', sections: [{ title: 'قسم واحد', minutes: SEC_MIN, qs: unsolvedFirst(pool, SEC_Q) }] }); }
 });
 
 /* =====================================================================
