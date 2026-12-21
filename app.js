@@ -688,6 +688,7 @@ document.addEventListener('change', e => {
    الواجهة الجديدة: الرئيسية، التدريب (ذاكر)، الاختبارات (اختبر)، الدروس (فيديوهات)
    ===================================================================== */
 const TG_URL = 'https://t.me/+VGFc6X9ZTKhlOGU8';
+const TG_BOT = 'https://t.me/LamiQuestionsBot?start=share';
 const myTrack = () => S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/) || [])[1];
 const thumbHTML = (url, title) => { const id = ytId(url); return id ? `<img class="thumb" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${esc(title)}" loading="lazy">` : `<div class="thumb ph">🎬</div>`; };
@@ -761,7 +762,7 @@ VIEWS.home = () => {
   ${mist ? featCard('🔄', 'orange', 'راجع أخطاءك', 'أسئلة أخطأت فيها وحان وقت مراجعتها', '#/review', `<span class="badge num">${H(mist)}</span>`) : ''}
   ${featCard('📘', 'blue', 'التأسيس — ابدأ من الصفر', `${H(lessons.length)} درسًا بالترتيب · ${H(vids.length)} درسًا بالفيديو`, '#/lessons', '', '').replace('class="feat"', 'class="feat hl"')}
   <div class="promo tg"><span class="fic big">✈️</span><div class="grow"><b>ملفات وكتب مجانية على تليجرام</b><span class="small">ملازم PDF بالحل وأسئلة متكررة أولًا بأول</span></div><a class="btn sm" href="${TG_URL}" target="_blank" rel="noopener">انضم</a></div>
-  ${wa ? `<div class="promo help"><span class="fic big">🤝</span><div class="grow"><b>ساعدنا نحدّث الأسئلة المتكررة</b><span class="small">اختبرت قريب؟ أرسل لنا الأسئلة التي تتذكرها ليستفيد غيرك</span></div><a class="btn sm acc" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent('السلام عليكم، اختبرت قريبًا وهذه أسئلة أتذكرها:')}" target="_blank" rel="noopener">شارك</a></div>` : ''}
+  <div class="promo help"><span class="fic big">🤝</span><div class="grow"><b>ساعدنا نحدّث الأسئلة المتكررة</b><span class="small">اختبرت قريب؟ شاركنا الأسئلة التي تتذكرها على تليجرام ليستفيد غيرك</span></div><a class="btn sm acc" href="${TG_BOT}" target="_blank" rel="noopener">شارك</a></div>
   <div class="card">
     <div class="row"><span class="fic gold">🎯</span><div class="grow"><b style="font-size:18px">تحدي اليوم</b><div class="small muted">٥ أسئلة من الأكثر تكرارًا · الأسئلة نفسها لجميع الطلاب اليوم</div></div></div>
     ${ch != null ? `<div class="row between" style="margin-top:10px"><span class="pill ${ch >= 4 ? 'ok' : ch <= 2 ? 'bad' : ''}">نتيجتك: ${H(ch)} من ٥</span><button class="btn ghost sm" data-act="challenge">أعد التحدي</button></div>`
