@@ -1,5 +1,5 @@
 // عامل الخدمة: يجعل التطبيق يعمل بدون إنترنت (عدا الفيديوهات)
-const CACHE = 'lamy-v8';
+const CACHE = 'lamy-v9';
 const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './logo.png', './icon.png'];
 
 self.addEventListener('install', e => {
