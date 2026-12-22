@@ -325,7 +325,7 @@ VIEWS.tests = () => `
   <div class="card"><b>🎲 محاكي عشوائي كامل</b><div class="small muted">٢٤ سؤالاً في ٢٥ دقيقة لكل قسم، من بنك الأسئلة</div>
     <div class="grid2" style="margin-top:10px">${C.tracks.map(t => `<button class="btn ghost" data-act="randomSim" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div></div>
   <h3>اختبارات المنصة</h3>
-  ${C.tests.map(t => {
+  ${C.tests.filter(t => !t.group).map(t => {
     const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct));
     return `<div class="list-item"><div class="ic">📝</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(t.sections.length)} قسم · ${H(t.sections.reduce((a, s) => a + (+s.minutes || 0), 0))} دقيقة${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''}</span></div><button class="btn sm" data-act="startTest" data-id="${t.id}">ابدأ</button></div>`;
   }).join('') || '<div class="empty">لا توجد اختبارات بعد</div>'}
@@ -908,7 +908,7 @@ VIEWS.tests = (mode) => {
   <button class="card tcard wide" data-act="placement"><span class="fic soft">🎯</span><span class="grow"><b>تحديد المستوى</b><span class="small muted">${S.level ? 'مستواك الحالي: ' + esc(S.level) : 'اعرف درجتك المتوقعة'}</span></span></button>
   <div class="card"><b style="font-size:18px">آخر تقدير لدرجتك: ${pr != null ? H(pr) : '—'}</b><p class="small muted">كل اختبار يحدّث التقدير. اختبر نفسك مرة كل أسبوع وتابع تحسّن درجتك.</p><a href="#/stats" style="color:var(--pri);font-weight:700">اعرض تقدمك بالتفصيل ›</a></div>
   <h3>اختبارات المنصة</h3>
-  ${C.tests.map(t => {
+  ${C.tests.filter(t => !t.group).map(t => {
     const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct));
     return `<div class="list-item"><div class="ic">📝</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(t.sections.length)} قسم · ${H(t.sections.reduce((a, s) => a + (+s.minutes || 0), 0))} دقيقة${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''}</span></div><button class="btn sm" data-act="startTest" data-id="${t.id}">ابدأ</button></div>`;
   }).join('') || '<div class="empty">لا توجد اختبارات بعد</div>'}
@@ -969,7 +969,7 @@ const freshUnseen = () => { const seen = S.freshSeen || ''; return freshQs().fil
 const fmtDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-nu-arab', { day: 'numeric', month: 'long' }); } catch (e) { return H(d); } };
 function freshCard() {
   const qs = freshQs(), n = freshUnseen();
-  return `<a class="feat fresh" href="#/fresh"><span class="fic">🔥</span><span class="grow"><b>الجديد شديد</b><span class="small">${qs.length ? `${H(qs.length)} سؤالًا جاءت في الاختبارات مؤخرًا${qs[0] ? ' · آخر إضافة ' + fmtDay(qs[0].fresh) : ''}` : 'أسئلة الاختبارات الأخيرة أولًا بأول'}</span></span>${n ? `<span class="badge new">${H(n)} جديد</span>` : ''}<span class="chev">‹</span></a>`;
+  return `<a class="feat fresh" href="#/fresh"><span class="fic">🔥</span><span class="grow"><b>الجديد شديد</b><span class="small">${qs.length ? `${H(qs.length)} سؤالًا جاءت في الاختبارات مؤخرًا${qs[0] ? ' · آخر إضافة ' + fmtDay(qs[0].fresh) : ''}` : (lamiTests().length ? H(lamiTests().length) + ' نموذجًا من نماذج لامي بالحل المفصل' : 'أسئلة الاختبارات الأخيرة أولًا بأول')}</span></span>${n ? `<span class="badge new">${H(n)} جديد</span>` : ''}<span class="chev">‹</span></a>`;
 }
 VIEWS.fresh = () => {
   const qs = freshQs();
@@ -982,10 +982,23 @@ VIEWS.fresh = () => {
   ${qs.length ? Object.entries(groups).map(([d, list]) => `<div class="card"><div class="row between"><b>📅 ${fmtDay(d)}</b><span class="pill">${H(list.length)} سؤالًا</span></div>
       <div class="small muted" style="margin:6px 0">${[...new Set(list.map(q => section(q.track, q.section)?.name).filter(Boolean))].join(' · ')}</div>
       <button class="btn ghost sm" data-act="freshDay" data-d="${esc(d)}">✍️ تدرّب على أسئلة هذا اليوم</button></div>`).join('')
-    : `<div class="card empty"><div class="ic">⏳</div><b>لا توجد أسئلة جديدة بعد</b><div class="small muted">أول ما يرسل المختبرون أسئلتهم نضيفها هنا بالحل</div></div>`}
+    : lamiTests().length ? '' : `<div class="card empty"><div class="ic">⏳</div><b>لا توجد أسئلة جديدة بعد</b><div class="small muted">أول ما يرسل المختبرون أسئلتهم نضيفها هنا بالحل</div></div>`}
+  ${lamiModels()}
   <div class="promo help"><span class="fic big">🤝</span><div class="grow"><b>اختبرت قريب؟</b><span class="small">أرسل لنا الأسئلة التي تتذكرها لنضيفها هنا ويستفيد غيرك</span></div><a class="btn sm acc" href="${TG_BOT}" target="_blank" rel="noopener">شارك</a></div>`;
 };
+const lamiTests = () => C.tests.filter(t => t.group === 'lami' && (S.profile.track === 'both' || t.track === myTrack()));
+function lamiModels() {
+  const ts = lamiTests(); if (!ts.length) return '';
+  const done = ts.filter(t => S.history.some(h => h.testId === t.id)).length;
+  return `<div class="card"><div class="row between"><b>📚 نماذج لامي — القسم الكمي</b><span class="pill">${H(ts.length)} نموذجًا</span></div>
+    <p class="small muted" style="margin:6px 0">كل نموذج ٣٠ سؤالًا، والحل المفصل يظهر فور الإجابة الخاطئة، ولكل نموذج فيديو شرح.</p>
+    ${bar(done / ts.length * 100)}<p class="small" style="margin:6px 0 4px">أنهيت ${H(done)} من ${H(ts.length)} نموذجًا</p></div>
+  ${ts.map(t => { const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct)), n = t.sections.reduce((a, s) => a + (s.qids || []).length, 0);
+    return `<div class="list-item"><div class="ic">${best >= 0 ? '✅' : '📝'}</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(n)} سؤالًا${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''} · ${t.video ? '🎬 فيديو الشرح' : '⏳ الشرح قريبًا'}</span></div>
+      <button class="btn ghost sm" data-act="lamiVid" data-id="${esc(t.id)}">🎬 الشرح</button><button class="btn sm" data-act="startTest" data-id="${esc(t.id)}">ابدأ</button></div><div id="lv-${esc(t.id)}"></div>`; }).join('')}`;
+}
 Object.assign(ACT, {
+  lamiVid(el) { const t = C.tests.find(x => x.id === el.dataset.id), box = document.getElementById('lv-' + el.dataset.id); if (!t || !box) return; box.innerHTML = box.innerHTML ? '' : `<div class="card">${videoHTML(t.video, 'شرح ' + t.title)}</div>`; },
   freshGo: () => startSession({ title: '🔥 الجديد شديد', kind: 'practice', mode: 'practice', sections: [{ title: 'أسئلة جاءت مؤخرًا', qs: unsolvedFirst(freshQs(), 30) }] }),
   freshDay: el => startSession({ title: '🔥 الجديد شديد — ' + fmtDay(el.dataset.d), kind: 'practice', mode: 'practice', sections: [{ title: fmtDay(el.dataset.d), qs: unsolvedFirst(freshQs().filter(q => q.fresh === el.dataset.d), 50) }] })
 });
@@ -1198,6 +1211,12 @@ const ADM = {
     saveDraft(); toast(`تمت إضافة ${H(r.length)} سؤال ✅`); $('#bkText').value = ''; $('#bkOut').innerHTML = '';
   },
   admTest(el) {
+    const lt = C.tests.find(x => x.id === el.dataset.id && x.group === 'lami');
+    if (lt) return modal(`<h3>${esc(lt.title)}</h3>
+    <label>العنوان</label><input id="tsName" value="${esc(lt.title)}"><label>وصف</label><input id="tsDesc" value="${esc(lt.desc || '')}">
+    <label>رابط فيديو شرح النموذج (يوتيوب / جوجل درايف / mp4)</label><input id="tsVideo" dir="ltr" value="${esc(lt.video || '')}">
+    <p class="small muted">أسئلة النموذج ثابتة (${H(lt.sections[0].qids.length)} سؤالًا) ولا تتغير من هنا.</p>
+    <button class="btn block" style="margin-top:10px" data-act="tsSave" data-id="${lt.id}">💾 حفظ</button>`);
     const t = C.tests.find(x => x.id === el.dataset.id) || { title: '', track: 'qudurat', desc: '', sections: [{ title: 'القسم الأول — كمي', minutes: 25, pick: { track: 'qudurat', section: 'quant' }, count: 24 }] };
     const row = (s, i) => `<div class="card" style="background:var(--soft)"><b class="small">القسم ${H(i + 1)}</b>
       <input class="tsTitle" placeholder="عنوان القسم" value="${esc(s.title)}" style="margin-top:6px">
@@ -1215,6 +1234,8 @@ const ADM = {
   },
   tsAddRow() { const d = document.createElement('div'); d.innerHTML = window.__tsRow({ title: 'القسم ' + ($$('.tsTitle').length + 1), minutes: 25, count: 24 }, $$('.tsTitle').length); $('#tsRows').appendChild(d.firstElementChild); },
   tsSave(el) {
+    const lt = C.tests.find(x => x.id === el.dataset.id && x.group === 'lami');
+    if (lt) { lt.title = $('#tsName').value.trim() || lt.title; lt.desc = $('#tsDesc').value.trim(); lt.video = $('#tsVideo').value.trim(); saveDraft(); closeModal(); render(); toast('تم الحفظ'); return; }
     const titles = $$('.tsTitle'), mins = $$('.tsMin'), cnts = $$('.tsCount'), picks = $$('.tsPick'), tops = $$('.tsTopic');
     const sections = titles.map((x, i) => { const [tr, se] = (picks[i].value || '|').split('|'); return { title: x.value || 'قسم', minutes: +mins[i].value || 10, count: +cnts[i].value || 10, pick: { track: tr || undefined, section: se || undefined, topic: tops[i].value.trim() || undefined } }; });
     const data = { title: $('#tsName').value.trim() || 'اختبار', desc: $('#tsDesc').value.trim(), track: sections[0]?.pick.track || 'qudurat', sections };
