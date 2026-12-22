@@ -198,3 +198,7 @@ body.dark .feat.fresh{background:var(--card)}body.dark .feat.fresh .small{color:
 /* زر شارك باللون الأخضر */
 .promo.help .btn{background:#16a34a;color:#fff;border-color:#16a34a}
 .promo.help .btn:hover,.promo.help .btn:active{background:#15803d}
+
+/* زر ابدأ التحدي باللون الأزرق */
+.btn.acc[data-act="challenge"]{background:#1d5fd6!important;color:#fff!important;border-color:#1d5fd6!important}
+.promo.help .btn{background:#16a34a!important;color:#fff!important}
