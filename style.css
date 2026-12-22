@@ -186,3 +186,11 @@ body.dark .mgrid button.did{background:#14532d55}
 .vbtn{border:0;border-top:1px solid var(--line);background:none;padding:12px;color:var(--pri2);font-weight:800;text-align:right}
 body.dark .vbtn{color:#93c5fd}
 @media (max-width:380px){.vgrid{grid-template-columns:1fr}.mgrid{grid-template-columns:repeat(4,1fr)}}
+
+/* 🔥 الجديد شديد */
+.feat.fresh{background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #fb923c}
+.feat.fresh .fic{background:linear-gradient(135deg,#f97316,#dc2626);color:#fff}
+.feat.fresh .small{color:#9a3412}
+body.dark .feat.fresh{background:var(--card)}body.dark .feat.fresh .small{color:#fdba74}
+.fresh-hero{background:linear-gradient(135deg,#ea580c,#b91c1c)}
+.fresh-hero .bar{background:#ffffff44}.fresh-hero .bar i{background:#fde68a}

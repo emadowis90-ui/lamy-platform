@@ -756,6 +756,7 @@ VIEWS.home = () => {
     </div>
     <button class="btn block white" data-act="focusGo">تابع ‹</button>
   </div>
+  ${freshCard()}
   ${days != null ? featCard('🎯', 'teal', `خطتك: باقي ${H(days)} ${days === 1 ? 'يوم' : 'أيام'}`, `مهام اليوم: أنجزت ${H(tdone)} من ${H(tasks.length)}`, '#/plan')
     : featCard('📅', 'teal', 'حدّد موعد اختبارك', 'نرسم لك خطة يومية حتى يوم الاختبار', '', '', 'editProfile')}
   ${recQ.length ? featCard('🔥', 'red', 'الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها · ${H(recQ.length)} سؤالًا بالحل`, '#/recur', '<span class="badge new">جديد</span>') : ''}
@@ -781,6 +782,7 @@ VIEWS.home = () => {
     <a class="tile" href="#/practice"><span class="ic">✍️</span>ذاكر<small>حسب المهارة</small></a>
     <a class="tile" href="#/tests"><span class="ic">⏱️</span>اختبر<small>نماذج محاكية</small></a>
     <a class="tile" href="#/learn"><span class="ic">🎬</span>فيديوهات<small>شرح وحيل</small></a>
+    <a class="tile" href="#/fresh"><span class="ic">🔥</span>الجديد شديد<small>أسئلة مؤخرًا</small></a>
     <a class="tile" href="#/pdfs"><span class="ic">📄</span>الملازم<small>PDF</small></a>
     <a class="tile" href="#/school"><span class="ic">🏫</span>مدرسة لامي<small>الدورات الحضورية</small></a>
   </div>`;
@@ -806,6 +808,7 @@ VIEWS.practice = (sid) => {
   return `
   <div class="pagehead"><h1>ذاكر</h1><p class="muted">شرح بعد كل سؤال · على راحتك</p></div>
   <div class="seg big">${t.sections.map(s => `<button class="${s.id === sid ? 'on' : ''}" data-act="nav" data-h="#/practice/${s.id}">${esc(s.name)}</button>`).join('')}</div>
+  ${freshCard()}
   ${featCard('📘', 'blue', 'التأسيس — ابدأ من الصفر', `${H(lessons.length)} درسًا بالترتيب · ${H(lessons.filter(l => l.video).length)} بالفيديو`, '#/lessons').replace('class="feat"', 'class="feat hl"')}
   ${aks.length ? featCard('🔥', 'red', '🔴 الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها المتداولة · أسئلة بالحل خطوة بخطوة`, '#/recur', '<span class="badge new">جديد</span>') : ''}
   ${C.pdfs.length ? featCard('📖', 'teal', 'ملفات للتحميل', `${H(C.pdfs.length)} ملفًا PDF مجانيًا`, '#/pdfs', '<span class="badge new g">جديد</span>') : ''}
@@ -941,6 +944,34 @@ Object.assign(ACT, {
   oneSec(el) { const m = el.dataset.m, tid = myTrack(), pool = m === 'full' || m === 'all' ? secPool(tid) : secPool(tid, m); startSession({ title: 'قسم واحد — ' + MODE_NAME[m], kind: 'sim', sections: [{ title: 'قسم واحد', minutes: SEC_MIN, qs: unsolvedFirst(pool, SEC_Q) }] }); }
 });
 
+
+/* ---------- 🔥 الجديد شديد: أسئلة جاءت في الاختبارات مؤخرًا ---------- */
+const freshQs = () => C.questions.filter(q => q.fresh && (S.profile.track === 'both' || q.track === myTrack())).sort((a, b) => String(b.fresh).localeCompare(String(a.fresh)));
+const freshUnseen = () => { const seen = S.freshSeen || ''; return freshQs().filter(q => String(q.fresh) > seen).length; };
+const fmtDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-nu-arab', { day: 'numeric', month: 'long' }); } catch (e) { return H(d); } };
+function freshCard() {
+  const qs = freshQs(), n = freshUnseen();
+  return `<a class="feat fresh" href="#/fresh"><span class="fic">🔥</span><span class="grow"><b>الجديد شديد</b><span class="small">${qs.length ? `${H(qs.length)} سؤالًا جاءت في الاختبارات مؤخرًا${qs[0] ? ' · آخر إضافة ' + fmtDay(qs[0].fresh) : ''}` : 'أسئلة الاختبارات الأخيرة أولًا بأول'}</span></span>${n ? `<span class="badge new">${H(n)} جديد</span>` : ''}<span class="chev">‹</span></a>`;
+}
+VIEWS.fresh = () => {
+  const qs = freshQs();
+  const last = qs[0]?.fresh; if (last && (S.freshSeen || '') < last) { S.freshSeen = last; save(); }
+  const groups = {}; qs.forEach(q => (groups[q.fresh] ||= []).push(q));
+  const solved = qs.filter(q => S.ans[q.id]).length;
+  return `<div class="card hero fresh-hero"><h2>🔥 الجديد شديد</h2><p>أسئلة جاءت للمختبرين مؤخرًا، نضيفها أولًا بأول مع الحل</p>
+    ${qs.length ? `${bar(solved / qs.length * 100)}<p class="small" style="margin-top:6px">حللت ${H(solved)} من ${H(qs.length)} سؤالًا</p>
+    <button class="btn block white" data-act="freshGo">${solved < qs.length ? 'ابدأ بالأسئلة التي لم تحلّها' : 'أعد التدريب عليها'}</button>` : ''}</div>
+  ${qs.length ? Object.entries(groups).map(([d, list]) => `<div class="card"><div class="row between"><b>📅 ${fmtDay(d)}</b><span class="pill">${H(list.length)} سؤالًا</span></div>
+      <div class="small muted" style="margin:6px 0">${[...new Set(list.map(q => section(q.track, q.section)?.name).filter(Boolean))].join(' · ')}</div>
+      <button class="btn ghost sm" data-act="freshDay" data-d="${esc(d)}">✍️ تدرّب على أسئلة هذا اليوم</button></div>`).join('')
+    : `<div class="card empty"><div class="ic">⏳</div><b>لا توجد أسئلة جديدة بعد</b><div class="small muted">أول ما يرسل المختبرون أسئلتهم نضيفها هنا بالحل</div></div>`}
+  <div class="promo help"><span class="fic big">🤝</span><div class="grow"><b>اختبرت قريب؟</b><span class="small">أرسل لنا الأسئلة التي تتذكرها لنضيفها هنا ويستفيد غيرك</span></div><a class="btn sm acc" href="${TG_BOT}" target="_blank" rel="noopener">شارك</a></div>`;
+};
+Object.assign(ACT, {
+  freshGo: () => startSession({ title: '🔥 الجديد شديد', kind: 'practice', mode: 'practice', sections: [{ title: 'أسئلة جاءت مؤخرًا', qs: unsolvedFirst(freshQs(), 30) }] }),
+  freshDay: el => startSession({ title: '🔥 الجديد شديد — ' + fmtDay(el.dataset.d), kind: 'practice', mode: 'practice', sections: [{ title: fmtDay(el.dataset.d), qs: unsolvedFirst(freshQs().filter(q => q.fresh === el.dataset.d), 50) }] })
+});
+
 /* =====================================================================
    لوحة المعلم: إضافة الدروس والفيديوهات والأسئلة والاختبارات ثم نشرها
    ===================================================================== */
@@ -1012,6 +1043,7 @@ ADMV.bulk = () => `<div class="card"><b>📥 إضافة أسئلة دفعة وا
   <div class="grid2"><div><label>المسار</label><select id="bkT">${trackOpts('qudurat')}</select></div><div><label>القسم</label><select id="bkS">${secOpts('qudurat')}</select></div></div>
   <label>الموضوع (يربط الأسئلة بالدرس)</label><input id="bkTopic" placeholder="مثال: الكسور">
   <label class="row" style="color:var(--text)"><input type="checkbox" id="bkRec" style="width:auto"> أسئلة متكررة (تجميعات)</label>
+  <label class="row" style="color:var(--text)"><input type="checkbox" id="bkFresh" style="width:auto"> 🔥 الجديد شديد (أسئلة جاءت مؤخرًا)</label>
   <label>الأسئلة</label><textarea id="bkText" style="min-height:220px"></textarea>
   <div class="grid2" style="margin-top:10px"><button class="btn ghost" data-act="bkPreview">👁️ معاينة</button><button class="btn" data-act="bkAdd">➕ إضافة</button></div>
   <div id="bkOut"></div></div>`;
@@ -1121,13 +1153,14 @@ const ADM = {
     <label>الشرح / الحل</label><textarea id="qExp">${esc(q.explain || '')}</textarea>
     <label>رابط فيديو شرح الحل (اختياري)</label><input id="qVid" dir="ltr" value="${esc(q.explainVideo || '')}">
     <div class="grid2"><div><label>الصعوبة</label><select id="qDiff"><option value="1">سهل</option><option value="2">متوسط</option><option value="3">صعب</option></select></div>
-    <div><label>&nbsp;</label><label class="row" style="color:var(--text)"><input type="checkbox" id="qRec" style="width:auto" ${q.recurring ? 'checked' : ''}> متكرر</label></div></div>
+    <div><label>&nbsp;</label><label class="row" style="color:var(--text)"><input type="checkbox" id="qRec" style="width:auto" ${q.recurring ? 'checked' : ''}> متكرر</label><label class="row" style="color:var(--text)"><input type="checkbox" id="qFresh" style="width:auto" ${q.fresh ? 'checked' : ''}> 🔥 الجديد شديد</label></div></div>
     <button class="btn block" style="margin-top:12px" data-act="qSave" data-id="${q.id || ''}">💾 حفظ السؤال</button>`);
     $('#qDiff').value = q.difficulty || 1;
   },
   qSave(el) {
     const ch = $$('.qCh').map(i => i.value.trim()).filter(Boolean), ans = +($('input[name=qAns]:checked')?.value ?? 0);
     const data = { track: $('#qT').value, section: $('#qS').value, topic: $('#qTopic').value.trim(), text: $('#qText').value.trim(), image: $('#qImg').value.trim(), choices: ch, answer: ans, explain: $('#qExp').value.trim(), explainVideo: $('#qVid').value.trim(), difficulty: +$('#qDiff').value, recurring: $('#qRec').checked };
+    const old = qById(el.dataset.id); data.fresh = $('#qFresh').checked ? (old?.fresh || today()) : undefined;
     if (!data.text || ch.length < 2) return toast('أكمل نص السؤال وخيارين على الأقل');
     if (ans >= ch.length) return toast('الإجابة الصحيحة على خيار فارغ');
     const q = qById(el.dataset.id);
@@ -1142,7 +1175,7 @@ const ADM = {
   bkAdd() {
     const r = parseBulk($('#bkText').value).filter(q => q.ok);
     if (!r.length) return toast('لا توجد أسئلة سليمة — اضغط معاينة');
-    const base = { track: $('#bkT').value, section: $('#bkS').value, topic: $('#bkTopic').value.trim(), recurring: $('#bkRec').checked, difficulty: 1 };
+    const base = { track: $('#bkT').value, section: $('#bkS').value, topic: $('#bkTopic').value.trim(), recurring: $('#bkRec').checked, difficulty: 1, ...($('#bkFresh')?.checked ? { fresh: today() } : {}) };
     r.forEach(q => C.questions.push({ id: uid('q'), ...base, text: q.text, choices: q.choices, answer: q.answer, explain: q.explain }));
     saveDraft(); toast(`تمت إضافة ${H(r.length)} سؤال ✅`); $('#bkText').value = ''; $('#bkOut').innerHTML = '';
   },
