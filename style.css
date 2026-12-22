@@ -194,3 +194,7 @@ body.dark .vbtn{color:#93c5fd}
 body.dark .feat.fresh{background:var(--card)}body.dark .feat.fresh .small{color:#fdba74}
 .fresh-hero{background:linear-gradient(135deg,#ea580c,#b91c1c)}
 .fresh-hero .bar{background:#ffffff44}.fresh-hero .bar i{background:#fde68a}
+
+/* زر شارك باللون الأخضر */
+.promo.help .btn{background:#16a34a;color:#fff;border-color:#16a34a}
+.promo.help .btn:hover,.promo.help .btn:active{background:#15803d}
