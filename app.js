@@ -144,6 +144,23 @@ function videoHTML(url, title = '', start = 0, auto = false) {
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
   return `<div class="video"><video controls playsinline preload="metadata" src="${esc(safeUrl(url))}"></video></div>`;
 }
+// غلاف الدرس: عند الضغط تعمل المقدمة المتحركة باسم الدرس، ثم يبدأ الفيديو بعد مقدمته القديمة (l.skip بالثواني)
+const introCard = l => `<div class="in-card"><b class="${l.title.length > 26 ? 'long' : ''}">${esc(l.title)}</b><span>منصة لامي التعليمية</span><small>أ / عماد عويس</small></div>`;
+function lessonVideo(l) {
+  if (!l.video) return videoHTML(l.video, l.title);
+  return `<div class="video intro"><button class="in-cover" data-act="playLesson" data-id="${esc(l.id)}" aria-label="تشغيل درس ${esc(l.title)}"><img src="logo.png" alt="">${introCard(l)}<i class="in-play">▶</i></button></div>`;
+}
+function playLesson(box, l) {
+  let done = false;
+  const go = () => { if (done) return; done = true; clearTimeout(guard); if (box.isConnected) box.outerHTML = videoHTML(l.video, l.title, l.skip || 0, true); };
+  box.innerHTML = `<video src="intro.mp4" playsinline preload="auto"></video>${introCard(l)}<button class="in-skip">تخطي ⏭</button>`;
+  const v = box.querySelector('video');
+  let guard = setTimeout(go, 5000);
+  v.ontimeupdate = () => { clearTimeout(guard); if (!done) guard = setTimeout(go, 4000); if (v.currentTime > 3.6) box.classList.add('show'); };
+  v.onended = v.onerror = go;
+  box.querySelector('.in-skip').onclick = go;
+  const p = v.play(); if (p) p.catch(go);
+}
 // فيديو شرح السؤال: رابط خاص بالسؤال، وإلا فيديو درسه عند الدقيقة المحددة
 function solVideo(q) {
   if (q.explainVideo) return { url: q.explainVideo, at: q.videoAt || 0 };
@@ -268,7 +285,7 @@ VIEWS.lesson = (id) => {
   const i = list.findIndex(x => x.id === id), nx = list[i + 1];
   const qn = C.questions.filter(q => q.topic === l.topic).length;
   const tricks = C.tricks.filter(t => t.topic && t.topic === l.topic);
-  return `${videoHTML(l.video, l.title)}
+  return `${lessonVideo(l)}
   <div class="card"><div class="row between"><div><span class="pill">${esc(l.sectionName)} · ${esc(l.unitName)}</span><h2 style="margin:8px 0 4px;font-size:20px">${esc(l.title)}</h2></div></div>
   <p class="muted">${esc(l.desc || '')}</p>
   <div class="grid2">
@@ -619,6 +636,7 @@ const ACT = {
   quick() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'تدريب سريع', kind: 'practice', mode: 'practice', sections: [{ title: 'أسئلة متنوعة', qs: pickQs({ track: tr }, 10) }] }); },
   recurring() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'الأسئلة المتكررة', kind: 'practice', mode: 'practice', sections: [{ title: 'تجميعات', qs: pickQs({ track: tr, recurring: true }, 20) }] }); },
   topicPractice: el => startSession({ title: 'تدريب: ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: pickQs({ topic: el.dataset.topic }, 20) }] }),
+  playLesson(el) { const l = lessonById(el.dataset.id); if (l) playLesson(el.closest('.video'), l); },
   solVid(el) { const q = C.questions.find(x => String(x.id) === el.dataset.id), sv = q && solVideo(q), box = document.getElementById('solv-' + el.dataset.id); if (sv && box) box.innerHTML = videoHTML(sv.url, 'شرح الحل', sv.at, true); },
   setPractice: el => { const k = +el.dataset.k, qs = C.questions.filter(q => q.topic === el.dataset.topic).slice(k * 20, k * 20 + 20).map(q => q.id); startSession({ title: 'تدريب ' + H(k + 1) + ': ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs }] }); }, toggleDone(el) { const id = el.dataset.id; S.done[id] ? delete S.done[id] : (S.done[id] = today()); save(); render(); if (S.done[id]) toast('أحسنت! 🎉 تدرّب الآن على الدرس'); },
   pb(el) { const k = el.dataset.k, v = el.dataset.v; PB[k] = k === 'count' ? +v : v; if (k === 'track') { PB.section = ''; PB.topic = ''; } if (k === 'section') PB.topic = ''; render(); },
