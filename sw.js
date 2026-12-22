@@ -1,6 +1,6 @@
 // عامل الخدمة: يجعل التطبيق يعمل بدون إنترنت (عدا الفيديوهات)
 // الشبكة أولاً لكل ملفات المنصة حتى تظهر التحديثات فوراً، والنسخة المحفوظة عند انقطاع الإنترنت
-const CACHE = 'lamy-v19';
+const CACHE = 'lamy-v20';
 const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './logo.png', './icon.png'];
 
 self.addEventListener('install', e => {
