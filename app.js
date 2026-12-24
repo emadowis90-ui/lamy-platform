@@ -143,7 +143,7 @@ function videoHTML(url, title = '', start = 0, auto = false) {
   if (m) return `<div class="video"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
   m = url.match(/vimeo\.com\/(\d+)/);
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
-  return `<div class="${vcls}"><video controls playsinline ${auto ? 'autoplay ' : ''}${/^\.\/lessons\/[\w-]+\.mp4$/.test(url) ? `preload="none" poster="${url.replace(/mp4$/, 'jpg')}" ` : 'preload="metadata" '}src="${esc(safeUrl(url))}${start ? '#t=' + (start | 0) : ''}"></video></div>`;
+  return `<div class="${vcls}"><video controls playsinline ${auto ? 'autoplay ' : ''}${/^\.\/(lessons|vtricks)\/[\w-]+\.mp4$/.test(url) ? `preload="none" poster="${url.replace(/mp4$/, 'jpg')}" ` : 'preload="metadata" '}src="${esc(safeUrl(url))}${start ? '#t=' + (start | 0) : ''}"></video></div>`;
 }
 // غلاف الدرس: عند الضغط تعمل المقدمة المتحركة باسم الدرس، ثم يبدأ الفيديو بعد مقدمته القديمة (l.skip بالثواني)
 const introCard = l => `<div class="in-card"><b class="${l.title.length > 26 ? 'long' : ''}">${esc(l.title)}</b><span>منصة لامي التعليمية</span><small>أ / عماد عويس</small></div>`;
@@ -714,7 +714,7 @@ const TG_URL = 'https://t.me/+VGFc6X9ZTKhlOGU8';
 const TG_BOT = 'https://t.me/LamiQuestionsBot?start=share';
 const myTrack = () => S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat';
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/) || [])[1];
-const thumbHTML = (url, title) => { const id = ytId(url); return id ? `<img class="thumb" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${esc(title)}" loading="lazy">` : /^\.\/lessons\/[\w-]+\.mp4$/.test(url) ? `<img class="thumb" src="${url.replace(/mp4$/, 'jpg')}" alt="${esc(title)}" loading="lazy">` : `<div class="thumb ph">🎬</div>`; };
+const thumbHTML = (url, title) => { const id = ytId(url); return id ? `<img class="thumb" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="${esc(title)}" loading="lazy">` : /^\.\/(lessons|vtricks)\/[\w-]+\.mp4$/.test(url) ? `<img class="thumb" src="${url.replace(/\.mp4$/, url.includes('/vtricks/') ? '-t.jpg' : '.jpg')}" alt="${esc(title)}" loading="lazy">` : `<div class="thumb ph">🎬</div>`; };
 // عشوائية ثابتة: نفس الترتيب لكل الطلاب (للنماذج وتحدي اليوم)
 function seeded(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
 const sShuffle = (a, seed) => { const r = seeded(seed); a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
