@@ -143,7 +143,7 @@ function videoHTML(url, title = '', start = 0, auto = false) {
   if (m) return `<div class="video"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
   m = url.match(/vimeo\.com\/(\d+)/);
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
-  return `<div class="${vcls}"><video controls playsinline ${auto ? 'autoplay ' : ''}preload="metadata" src="${esc(safeUrl(url))}${start ? '#t=' + (start | 0) : ''}"></video></div>`;
+  return `<div class="${vcls}"><video controls playsinline ${auto ? 'autoplay ' : ''}${/^\.\/lessons\/[\w-]+\.mp4$/.test(url) ? `preload="none" poster="${url.replace(/mp4$/, 'jpg')}" ` : 'preload="metadata" '}src="${esc(safeUrl(url))}${start ? '#t=' + (start | 0) : ''}"></video></div>`;
 }
 // غلاف الدرس: عند الضغط تعمل المقدمة المتحركة باسم الدرس، ثم يبدأ الفيديو بعد مقدمته القديمة (l.skip بالثواني)
 const introCard = l => `<div class="in-card"><b class="${l.title.length > 26 ? 'long' : ''}">${esc(l.title)}</b><span>منصة لامي التعليمية</span><small>أ / عماد عويس</small></div>`;
@@ -166,7 +166,7 @@ function playLesson(box, l) {
 function solVideo(q) {
   if (q.explainVideo) return { url: q.explainVideo, at: q.videoAt || 0 };
   const m = String(q.id).match(/^b(\d+)l(\d+)[qt]/);
-  const l = m && allLessons().find(x => x.id === `b${m[1]}-l${m[2]}`) || allLessons().find(x => x.topic && x.topic === q.topic);
+  const l = m && allLessons().find(x => x.id === `b${m[1]}-l${m[2]}`) || allLessons().find(x => x.topic && x.topic === q.topic) || C.tricks.find(x => x.video && x.topic === q.topic);
   return l && l.video ? { url: l.video, at: q.videoAt || 0, title: l.title } : null;
 }
 const fmtT = s => H(Math.floor(s / 60)) + ':' + H(String(s % 60).padStart(2, '0'));
@@ -363,8 +363,12 @@ VIEWS.stats = () => {
   <div class="card"><b>نشاطك آخر ١٤ يوماً</b><div class="cols">${[...Array(14)].map((_, i) => { const dt = new Date(); dt.setDate(dt.getDate() - 13 + i); const v = S.days[dt.toISOString().slice(0, 10)] || 0; return `<div style="height:${Math.min(100, v / (S.profile.goal || 20) * 100)}%"><span>${v ? H(v) : ''}</span></div>`; }).join('')}</div></div>`;
 };
 
+const trickPractice = t => {
+  const n = t.video && t.topic ? C.questions.filter(q => q.topic === t.topic).length : 0;
+  return n ? `<button class="btn acc block" data-act="setPractice" data-topic="${esc(t.topic)}" data-k="0">✍️ تدرّب على الفكرة (${H(Math.min(20, n))} سؤال)</button>` : '';
+};
 VIEWS.tricks = () => `<div class="card hero"><h2>💡 حيل الحل السريع</h2><p>فيديوهات قصيرة توفّر وقتك في الاختبار</p></div>` +
-  (C.tricks.map(t => `<div class="card"><b>${esc(t.title)}</b>${t.topic ? ` <span class="pill">${esc(t.topic)}</span>` : ''}<div style="margin-top:8px">${videoHTML(t.video, t.title)}</div></div>`).join('') || '<div class="empty">قريباً</div>');
+  (C.tricks.map(t => `<div class="card"><b>${esc(t.title)}</b>${t.topic ? ` <span class="pill">${esc(t.topic)}</span>` : ''}<div style="margin-top:8px">${videoHTML(t.video, t.title)}</div>${trickPractice(t)}</div>`).join('') || '<div class="empty">قريباً</div>');
 
 VIEWS.pdfs = () => `<div class="card hero"><h2>📄 الملازم والملفات</h2><p>حمّل الملازم وذاكر بدون إنترنت</p></div>` +
   (C.pdfs.map(p => `<div class="list-item"><div class="ic">📄</div><div class="grow"><b>${esc(p.title)}</b></div>${p.url ? `<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">فتح</a>` : '<span class="pill">قريباً</span>'}</div>`).join('') || '<div class="empty">قريباً</div>');
