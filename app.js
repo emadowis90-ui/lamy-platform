@@ -136,13 +136,14 @@ function applySettings() {
 }
 function videoHTML(url, title = '', start = 0, auto = false) {
   if (!url) return `<div class="video"><div class="ph"><div><div style="font-size:40px">🎬</div><b>${esc(title)}</b><div class="small">سيُضاف فيديو الشرح قريباً</div></div></div></div>`;
+  const vcls = /(^|\/)(shorts|vtricks)\//.test(url) ? 'video v916' : 'video';
   let m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);
-  if (m) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1&playsinline=1${start ? '&start=' + (start | 0) : ''}${auto ? '&autoplay=1' : ''}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="${esc(title)}"></iframe></div>`;
+  if (m) return `<div class="${vcls}"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0&modestbranding=1&playsinline=1${start ? '&start=' + (start | 0) : ''}${auto ? '&autoplay=1' : ''}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen title="${esc(title)}"></iframe></div>`;
   m = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
   if (m) return `<div class="video"><iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
   m = url.match(/vimeo\.com\/(\d+)/);
   if (m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allow="fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
-  return `<div class="video"><video controls playsinline preload="metadata" src="${esc(safeUrl(url))}"></video></div>`;
+  return `<div class="${vcls}"><video controls playsinline preload="metadata" src="${esc(safeUrl(url))}"></video></div>`;
 }
 // غلاف الدرس: عند الضغط تعمل المقدمة المتحركة باسم الدرس، ثم يبدأ الفيديو بعد مقدمته القديمة (l.skip بالثواني)
 const introCard = l => `<div class="in-card"><b class="${l.title.length > 26 ? 'long' : ''}">${esc(l.title)}</b><span>منصة لامي التعليمية</span><small>أ / عماد عويس</small></div>`;
