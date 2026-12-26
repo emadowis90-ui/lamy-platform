@@ -136,3 +136,6 @@ document.addEventListener('change', async e => {
   e.target.value = '';
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'aiInput' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ACT.aiSend(); } });
+
+// إذا رُسمت الشاشة قبل تحميل هذا الملف (يحدث في أول فتح بعد التحديث)، نعيد رسمها لتظهر أزرار المساعد
+try { if (typeof C !== 'undefined' && C && aiOn() && document.querySelector('#app')?.children.length) render(); } catch {}
