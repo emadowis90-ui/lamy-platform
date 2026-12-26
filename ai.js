@@ -7,7 +7,7 @@ let aiCtl = null; // لإلغاء الطلب الجاري عند الانتقا�
 const AI_CHAT = { msgs: [], img: null, busy: false };
 
 // تنسيق رد المساعد: نفس محوّل الرياضيات في التطبيق + غامق + أسطر
-const aiFmt = t => String(t).split('\n').map(l => l.trim() ? math(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') : '').join('<br>').replace(/(<br>){3,}/g, '<br><br>');
+const aiFmt = t => String(t).split('\n').map(l => { l = l.trim().replace(/^#{1,4}\s*/, '').replace(/^[*\-•]\s+/, '• '); return l ? math(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') : ''; }).join('<br>').replace(/(<br>){3,}/g, '<br><br>');
 
 async function aiStream(body, box, onDone) {
   aiCtl?.abort(); aiCtl = new AbortController(); const ctl = aiCtl;
