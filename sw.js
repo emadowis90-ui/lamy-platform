@@ -1,7 +1,7 @@
 // عامل الخدمة: يجعل التطبيق يعمل بدون إنترنت (عدا الفيديوهات)
 // الشبكة أولاً لكل ملفات المنصة حتى تظهر التحديثات فوراً، والنسخة المحفوظة عند انقطاع الإنترنت
-const CACHE = 'lamy-v41';
-const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './logo.png', './icon.png'];
+const CACHE = 'lamy-v42';
+const CORE = ['./', './index.html', './style.css', './app.js', './content.json', './manifest.webmanifest', './icon.png', './icon-128.webp', './logo-560.webp', './logo-280.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -15,5 +15,7 @@ self.addEventListener('fetch', e => {
   if (/\.mp4$/i.test(url.pathname)) return; // المتصفح يتعامل مع الفيديو مباشرة
   const isImg = /\.(png|jpe?g|webp|svg|gif)$/i.test(url.pathname);
   if (isImg) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))); return; }
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // نحفظ النسخة بلا معاملات الاستعلام (مثل ?t=) حتى لا تتكدس نسخ مكررة من ملف المحتوى في التخزين
+  const key = url.search ? new Request(url.origin + url.pathname) : e.request;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(key, cp)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });

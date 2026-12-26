@@ -53,14 +53,34 @@ function math(s) {
 /* ========== تحميل المحتوى ========== */
 async function loadContent() {
   const draft = LS.get('lamy_content_draft', null);
-  let local = null;
-  try { local = await (await fetch('content.json', { cache: 'no-cache' })).json(); } catch {}
-  let remote = null;
-  const url = local?.settings?.remoteContentUrl;
-  if (url) {
-    try { remote = await (await fetch(url + '?t=' + Date.now())).json(); LS.set('lamy_remote_cache', remote); }
-    catch { remote = LS.get('lamy_remote_cache', null); }
+  // هيكل تحميل يظهر فقط إذا تجاوز التحميل ثانية (بدون وميض في التحميل السريع)
+  const skelT = setTimeout(() => { if (!app.children.length) app.innerHTML = SKELETON; }, 1000);
+  const getJSON = async u => { const r = await fetch(u, u.includes('?') ? undefined : { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const LOCAL_URL = new URL('content.json', location.href).href;
+  // نفس رابط المحتوى البعيد المحفوظ في الإعدادات؛ نعرفه من آخر محتوى محمَّل حتى نطلب الملفين معاً
+  const known = LS.get('lamy_remote_url', null);
+  const same = u => { try { const x = new URL(u, location.href); x.search = ''; return x.href === LOCAL_URL; } catch { return false; } };
+  const fresh = u => u + (u.includes('?') ? '&' : '?') + 't=' + Date.now();
+  let local = null, remote = null, url = known;
+  if (url && same(url)) {
+    // الرابط البعيد هو ملف المحتوى نفسه: طلب واحد حديث (يتجاوز ذاكرة الـCDN) بدل تنزيل الملف مرتين
+    try { local = remote = await getJSON(fresh(url)); } catch { try { local = await getJSON('content.json'); } catch {} }
+  } else {
+    // ملفان مختلفان: نطلبهما معاً بالتوازي
+    const [l, r] = await Promise.allSettled([url ? getJSON('content.json') : getJSON(fresh(LOCAL_URL)).catch(() => getJSON('content.json')), url ? getJSON(fresh(url)) : Promise.reject()]);
+    local = l.status === 'fulfilled' ? l.value : null;
+    remote = r.status === 'fulfilled' ? r.value : null;
+    const lu = local?.settings?.remoteContentUrl;
+    if (!url && lu) { url = lu; if (same(lu)) remote = local; else { try { remote = await getJSON(fresh(lu)); } catch {} } }
+    if (url && !remote) remote = LS.get('lamy_remote_cache', null);
   }
+  const ru = (remote || local)?.settings?.remoteContentUrl;
+  if (ru) LS.set('lamy_remote_url', ru); else LS.del('lamy_remote_url');
+  // نسخة احتياطية للعمل دون إنترنت: عامل الخدمة يكفي حين يكون فعّالاً (يحرر ~٢٫٧ ميجا من التخزين المحلي)،
+  // ونُبقي النسخة المحلية حيث لا يتوفر (مثل WKWebView في تطبيق الآيفون) أو حين يكون الملف البعيد مختلفاً
+  if (remote && ru && (!same(ru) || !navigator.serviceWorker?.controller)) LS.set('lamy_remote_cache', remote);
+  else if (remote) LS.del('lamy_remote_cache');
+  clearTimeout(skelT);
   C = draft || remote || local || LS.get('lamy_remote_cache', null);
   if (!C) { app.innerHTML = '<div class="empty"><div class="ic">📡</div>تعذّر تحميل المحتوى. تأكد من الاتصال ثم أعد فتح التطبيق.</div>'; return false; }
   C.questions ||= []; C.tests ||= []; C.tricks ||= []; C.pdfs ||= []; C.tracks ||= [];
@@ -73,7 +93,15 @@ const track = id => C.tracks.find(t => t.id === id);
 const section = (t, s) => track(t)?.sections.find(x => x.id === s);
 const allLessons = () => C.tracks.flatMap(t => t.sections.flatMap(s => s.units.flatMap(u => u.lessons.map(l => ({ ...l, track: t.id, section: s.id, unit: u.id, unitName: u.name, sectionName: s.name, trackName: t.name })))));
 const lessonById = id => allLessons().find(l => l.id === id);
-const qById = id => C.questions.find(q => q.id === id);
+let _qIdx = null, _qArr = null;
+const qById = id => {
+  const a = C.questions;
+  if (_qArr !== a || !_qIdx) { _qArr = a; _qIdx = new Map(); a.forEach((q, i) => _qIdx.set(q.id, i)); }
+  const i = _qIdx.get(id), q = i == null ? undefined : a[i];
+  if (q && q.id === id) return q;
+  // تغيّرت المصفوفة (تحرير المعلم): نعيد البناء ونرجع لنفس نتيجة البحث الخطي
+  _qIdx = null; const f = a.find(x => x.id === id); return f;
+};
 const topicsOf = (t, s) => [...new Set(C.questions.filter(q => (!t || q.track === t) && (!s || q.section === s)).map(q => q.topic).filter(Boolean))];
 function pickQs(pick = {}, count = 10) {
   let pool = C.questions.filter(q =>
@@ -149,7 +177,7 @@ function videoHTML(url, title = '', start = 0, auto = false) {
 const introCard = l => `<div class="in-card"><b class="${l.title.length > 26 ? 'long' : ''}">${esc(l.title)}</b><span>منصة لامي التعليمية</span><small>أ / عماد عويس</small></div>`;
 function lessonVideo(l) {
   if (!l.video) return videoHTML(l.video, l.title);
-  return `<div class="video intro"><button class="in-cover" data-act="playLesson" data-id="${esc(l.id)}" aria-label="تشغيل درس ${esc(l.title)}"><img src="logo.png" alt="">${introCard(l)}<i class="in-play">▶</i></button></div>`;
+  return `<div class="video intro"><button class="in-cover" data-act="playLesson" data-id="${esc(l.id)}" aria-label="تشغيل درس ${esc(l.title)}">${LOGO_PIC('20vw', 'alt=""')}${introCard(l)}<i class="in-play">▶</i></button></div>`;
 }
 function playLesson(box, l) {
   let done = false;
@@ -196,12 +224,15 @@ $('#backBtn').onclick = async () => {
 window.addEventListener('hashchange', render);
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
+const LOGO_PIC = (sizes, attrs = '') => `<picture><source type="image/webp" srcset="logo-280.webp 280w, logo-560.webp 560w" sizes="${sizes}"><img src="logo.png" width="560" height="502" ${attrs}></picture>`;
+const SKELETON = '<div class="skel" aria-busy="true" aria-label="جارٍ التحميل"><div class="sk sk-hero"></div><div class="sk sk-line"></div><div class="sk sk-line short"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div>';
+
 /* ========== الشاشات ========== */
 const VIEWS = {};
 
 VIEWS.onboard = () => `
   <div class="card hero" style="text-align:center">
-    <img src="logo.png" style="width:min(280px,78%);background:#fff;border-radius:22px;padding:12px 16px" alt="شعار منصة لامي">
+    ${LOGO_PIC('min(280px, 78vw)', 'fetchpriority="high" style="width:min(280px,78%);height:auto;background:#fff;border-radius:22px;padding:12px 16px" alt="شعار منصة لامي"')}
     <h2 style="margin-top:10px">أهلاً بك في ${esc(C.settings.platformName)}</h2>
     <p>${esc(C.settings.tagline || 'للقدرات والتحصيلي')}</p>
   </div>
