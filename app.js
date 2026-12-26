@@ -498,7 +498,7 @@ VIEWS.exam = () => {
       if (!showAns && s.elim[id]?.includes(i)) cls += ' elim';
       return `<button class="choice ${cls}" data-act="choose" data-i="${i}" ${showAns ? 'disabled' : ''}><span class="lt">${LETTERS[i]}</span><span>${math(c)}</span></button>`;
     }).join('')}
-    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.quick ? `<div class="quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${q.explainImage ? `<img class="qimg" src="${esc(safeUrl(q.explainImage))}" alt="خطوات الحل" loading="lazy">` : ''}${q.steps?.length ? `<div class="sol-steps"><b>📝 خطوات الحل:</b><ol>${q.steps.map(st => `<li>${math(st).replace(/⟦(.*?)⟧/g, '<b class="sol-ans">$1</b>')}</li>`).join('')}</ol></div>` : ''}${(sv => sv ? `<div id="solv-${esc(id)}" style="margin-top:8px"><button class="btn sm" data-act="solVid" data-id="${esc(id)}">🎬 شاهد شرح الحل بالفيديو${sv.at ? ' (من الدقيقة ' + fmtT(sv.at) + ')' : ''}</button></div>` : '')(solVideo(q))}</div>` : ''}
+    ${showAns ? `<div class="explain"><b>${chosen === q.answer ? '✅ إجابة صحيحة' : chosen == null ? 'ℹ️ لم تُجب' : '❌ الإجابة الصحيحة: ' + LETTERS[q.answer]}</b>${q.quick ? `<div class="quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}${q.explain ? `<div style="margin-top:6px">${math(q.explain)}</div>` : ''}${q.explainImage ? `<img class="qimg" src="${esc(safeUrl(q.explainImage))}" alt="خطوات الحل" loading="lazy">` : ''}${q.steps?.length ? `<div class="sol-steps"><b>📝 خطوات الحل:</b><ol>${q.steps.map(st => `<li>${math(st).replace(/⟦(.*?)⟧/g, '<b class="sol-ans">$1</b>')}</li>`).join('')}</ol></div>` : ''}${(sv => sv ? `<div id="solv-${esc(id)}" style="margin-top:8px"><button class="btn sm" data-act="solVid" data-id="${esc(id)}">🎬 شاهد شرح الحل بالفيديو${sv.at ? ' (من الدقيقة ' + fmtT(sv.at) + ')' : ''}</button></div>` : '')(solVideo(q))}${typeof aiExplainBtns === 'function' ? aiExplainBtns(q, chosen) : ''}</div>` : ''}
   </div>
   <div class="exam-foot">
     <button class="btn ghost" data-act="qmove" data-d="-1" ${X.qi === 0 ? 'disabled' : ''}>→ السابق</button>
@@ -811,6 +811,7 @@ VIEWS.home = () => {
     <button class="btn block white" data-act="focusGo">تابع ‹</button>
   </div>
   ${freshCard()}
+  ${typeof aiHomeCard === 'function' ? aiHomeCard() : ''}
   ${days != null ? featCard('🎯', 'teal', `خطتك: باقي ${H(days)} ${days === 1 ? 'يوم' : 'أيام'}`, `مهام اليوم: أنجزت ${H(tdone)} من ${H(tasks.length)}`, '#/plan')
     : featCard('📅', 'teal', 'حدّد موعد اختبارك', 'نرسم لك خطة يومية حتى يوم الاختبار', '', '', 'editProfile')}
   ${recQ.length ? featCard('🔥', 'red', 'الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها · ${H(recQ.length)} سؤالًا بالحل`, '#/recur', '<span class="badge new">جديد</span>') : ''}
@@ -847,6 +848,7 @@ VIEWS.plan = () => {
   const d = p.date ? Math.ceil((new Date(p.date) - new Date(today())) / 864e5) : null;
   return `<div class="card hero"><h2>🎯 خطتك اليومية</h2><p>${d != null && d >= 0 ? `باقي ${H(d)} يومًا على اختبارك` : 'حدّد موعد اختبارك من «تعديل بياناتي»'} · أنجزت ${H(tasks.filter(t => t.ok).length)} من ${H(tasks.length)}</p></div>
   ${tasks.map(t => `<div class="list-item ${t.ok ? 'done' : ''}"><div class="ic">${t.ok ? '✅' : t.ic}</div><div class="grow"><b>${t.t}</b><span class="small muted">${t.d}</span></div>${t.ok ? '<span class="pill ok">تم</span>' : `<button class="btn sm" data-act="${t.act}">ابدأ</button>`}</div>`).join('')}
+  ${typeof aiPlanBtn === 'function' ? aiPlanBtn() : ''}
   <button class="btn ghost block" data-act="editProfile">📅 تعديل موعد الاختبار والهدف اليومي</button>`;
 };
 

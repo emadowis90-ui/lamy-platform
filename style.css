@@ -230,3 +230,26 @@ html{touch-action:manipulation}
 .btn,.choice,.chip,.list-item,.tabbar a,.icon-btn,.feat,.tile{transition:transform .08s ease,filter .08s ease}
 .btn:active,.choice:not([disabled]):active,.chip:active,.list-item:active,.tabbar a:active,.icon-btn:active,.feat:active,.tile:active{transform:scale(.97);filter:brightness(.95)}
 @media (prefers-reduced-motion:reduce){.btn,.choice,.chip,.list-item,.tabbar a,.icon-btn,.feat,.tile{transition:none}}
+
+/* مساعد لامي الذكي */
+.btn.ai{background:linear-gradient(135deg,#6d28d9,#1d5fd6);color:#fff;border-color:transparent}
+.ai-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ai-box{margin-top:10px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px;line-height:1.9}
+.ai-box[hidden]{display:none}
+.ai-err{color:#b91c1c;font-weight:700}
+.ai-typing{display:inline-flex;gap:4px;vertical-align:middle}.ai-typing i{width:7px;height:7px;border-radius:50%;background:#6d28d9;opacity:.35;animation:aiDot 1s infinite}
+.ai-typing i:nth-child(2){animation-delay:.15s}.ai-typing i:nth-child(3){animation-delay:.3s}
+@keyframes aiDot{50%{opacity:1;transform:translateY(-3px)}}
+.ai-caret{display:inline-block;width:2px;height:1em;background:currentColor;vertical-align:-2px;margin-inline-start:2px;animation:aiBlink 1s steps(1) infinite}
+@keyframes aiBlink{50%{opacity:0}}
+.ai-log{display:flex;flex-direction:column;gap:10px;padding-bottom:150px}
+.ai-msg{display:flex}.ai-msg.me{justify-content:flex-start}.ai-msg.bot{justify-content:flex-end}
+.ai-bubble{max-width:88%;padding:10px 12px;border-radius:16px;line-height:1.9;background:var(--card);border:1px solid var(--line)}
+.ai-msg.me .ai-bubble{background:#1d5fd6;color:#fff;border-color:#1d5fd6}
+.ai-bubble img{display:block;max-width:100%;border-radius:10px;margin-bottom:6px}
+.ai-compose{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--bg,#f5f6fb);padding:8px 12px;border-top:1px solid var(--line);z-index:5;max-width:760px;margin:0 auto}
+.ai-compose .row{gap:8px;align-items:flex-end}
+.ai-compose textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:12px;padding:10px;font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.ai-thumb{position:relative;display:inline-block;margin-bottom:6px}.ai-thumb img{height:64px;border-radius:8px}.ai-thumb .icon-btn{position:absolute;top:-8px;left:-8px;width:26px;height:26px;font-size:12px}
+.ai-sim .choice{width:100%}
+@media (prefers-reduced-motion:reduce){.ai-typing i,.ai-caret{animation:none}}
