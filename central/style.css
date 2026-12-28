@@ -4,7 +4,7 @@
 @font-face{font-family:Tj;font-weight:700;font-display:swap;src:url(fonts/tajawal-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Tj;font-weight:800;font-display:swap;src:url(fonts/tajawal-arabic-800-normal.woff2);unicode-range:U+0600-06FF,U+200C-200F,U+FB50-FEFF}
 @font-face{font-family:Tj;font-weight:800;font-display:swap;src:url(fonts/tajawal-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
-:root{--bg:#f3f7f5;--card:#fff;--ink:#10241d;--mut:#647a72;--line:#e2ece7;--pri:#0b3d91;--pri2:#07205a;--gold:#f2b84b;--ok:#e1f6e8;--okl:#17935a;--no:#fdeae7;--nol:#d0493a;--sh:0 6px 20px rgba(6,63,50,.08)}
+:root{--bg:#e4f6e7;--card:#fff;--ink:#10241d;--mut:#647a72;--line:#e2ece7;--pri:#0b3d91;--pri2:#07205a;--gold:#f2b84b;--ok:#e1f6e8;--okl:#17935a;--no:#fdeae7;--nol:#d0493a;--sh:0 6px 20px rgba(6,63,50,.08)}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1512;--card:#14231e;--ink:#eaf4f0;--mut:#93ada3;--line:#243a32;--pri:#4c7fe0;--pri2:#12306e;--ok:#143d29;--no:#44201c;--sh:none}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 Tj,Tahoma,sans-serif}
