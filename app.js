@@ -814,6 +814,7 @@ VIEWS.home = () => {
   ${typeof aiHomeCard === 'function' ? aiHomeCard() : ''}
   ${days != null ? featCard('🎯', 'teal', `خطتك: باقي ${H(days)} ${days === 1 ? 'يوم' : 'أيام'}`, `مهام اليوم: أنجزت ${H(tdone)} من ${H(tasks.length)}`, '#/plan')
     : featCard('📅', 'teal', 'حدّد موعد اختبارك', 'نرسم لك خطة يومية حتى يوم الاختبار', '', '', 'editProfile')}
+  <a class="feat hl" href="central/index.html" style="text-decoration:none"><span class="fic big">📝</span><div class="grow"><b>الاختبارات المركزية</b><div class="small muted">من الأول الابتدائي إلى الأول الثانوي</div></div><span class="badge new">جديد</span></a>
   ${recQ.length ? featCard('🔥', 'red', 'الأقسام الأكثر تكرارًا', `${H(recSecs)} قسمًا بأرقامها · ${H(recQ.length)} سؤالًا بالحل`, '#/recur', '<span class="badge new">جديد</span>') : ''}
   ${mist ? featCard('🔄', 'orange', 'راجع أخطاءك', 'أسئلة أخطأت فيها وحان وقت مراجعتها', '#/review', `<span class="badge num">${H(mist)}</span>`) : ''}
   ${featCard('📘', 'blue', 'التأسيس — ابدأ من الصفر', `${H(lessons.length)} درسًا بالترتيب · ${H(vids.length)} درسًا بالفيديو`, '#/lessons', '', '').replace('class="feat"', 'class="feat hl"')}
