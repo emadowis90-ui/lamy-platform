@@ -42,8 +42,10 @@ function grade(g){stop();
 
 function subject(g,s){const q=questions(g,s),skills=[...new Set(q.map(x=>x.skill))];
  view(hero(s,GRADES[g],"",true)+`<div class="card"><b>اختبار محاكٍ</b><p class="mut">${num(q.length)} أسئلة · ${num(q.length)} دقائق · النتيجة في النهاية</p><button class="pri" id="mock">ابدأ الاختبار</button></div>
+ ${g===8&&s===MA?`<div class="card"><b>اختبار الفترة الأولى</b><p class="mut">${num(P1.length)} سؤالًا · ${num(P1.length)} دقيقة</p><button class="pri" id="p1">ابدأ</button></div>`:""}
  <h2>تدرّب حسب المهارة</h2>${skills.map(k=>`<button class="card k" style="display:block;width:100%" data-v="${esc(k)}">${row(s,esc(k),"تصحيح فوري مع الشرح")}</button>`).join("")}`,"home",()=>grade(g));
  byId("mock").onclick=()=>start(g,s,q,true);
+ const p1=byId("p1");if(p1)p1.onclick=()=>start(g,s,P1,true);
  on(".k",k=>start(g,s,q.filter(x=>x.skill===k),false))}
 
 function start(g,s,list,mock){stop();
