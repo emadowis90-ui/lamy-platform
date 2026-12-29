@@ -41,11 +41,11 @@ function grade(g){stop();
  on(".s",s=>subject(g,s))}
 
 function subject(g,s){const q=questions(g,s),skills=[...new Set(q.map(x=>x.skill))];
- view(hero(s,GRADES[g],"",true)+`<div class="card"><b>اختبار محاكٍ</b><p class="mut">${num(q.length)} أسئلة · ${num(q.length)} دقائق · النتيجة في النهاية</p><button class="pri" id="mock">ابدأ الاختبار</button></div>
- ${g===8&&s===MA?`<div class="card"><b>اختبار الفترة الأولى</b><p class="mut">${num(P1.length)} سؤالًا · ${num(P1.length)} دقيقة</p><button class="pri" id="p1">ابدأ</button></div>`:""}
+ view(hero(s,GRADES[g],"",true)+`<div class="card"><b>اختبار محاكٍ</b><p class="mut">${num(Math.min(30,q.length))} سؤالًا عشوائيًا · ${num(Math.min(30,q.length))} دقيقة · النتيجة في النهاية</p><button class="pri" id="mock">ابدأ الاختبار</button></div>
+ ${(EX[g+"|"+s]||[]).length?`<h2>نماذج اختبارات</h2>`+(EX[g+"|"+s]).map((x,i)=>`<div class="card"><b>${esc(x.t)}</b><p class="mut">${num(x.items.length)} سؤالًا · ${num(x.items.length)} دقيقة</p><button class="pri ex" data-v="${i}">ابدأ</button></div>`).join(""):""}
  <h2>تدرّب حسب المهارة</h2>${skills.map(k=>`<button class="card k" style="display:block;width:100%" data-v="${esc(k)}">${row(s,esc(k),"تصحيح فوري مع الشرح")}</button>`).join("")}`,"home",()=>grade(g));
- byId("mock").onclick=()=>start(g,s,q,true);
- const p1=byId("p1");if(p1)p1.onclick=()=>start(g,s,P1,true);
+ byId("mock").onclick=()=>start(g,s,shuffle(q).slice(0,30),true);
+ on(".ex",i=>start(g,s,EX[g+"|"+s][+i].items,true));
  on(".k",k=>start(g,s,q.filter(x=>x.skill===k),false))}
 
 function start(g,s,list,mock){stop();
@@ -57,9 +57,9 @@ const clock=()=>{const m=Math.floor(T.left/60),s=T.left%60;return num(m)+":"+num
 function ask(){const it=T.items[T.i],done=!T.mock&&it.a!==null,last=T.i===T.items.length-1;
  view(`<div class="top"><button class="pill" id="back">✕ خروج</button><span class="mut">سؤال ${num(T.i+1)} من ${num(T.items.length)}</span>${T.mock?`<b class="pill" id="clk">${clock()}</b>`:"<span></span>"}</div>
  <div class="meter"><i style="width:${(T.i+1)/T.items.length*100}%"></i></div>
- <div class="card q" dir="${/[A-Za-z]/.test(it.x.q)?"ltr":"rtl"}">${math(it.x.q)}</div>
- ${it.opts.map((o,n)=>{let c="opt";if(done){if(o===it.x.c[0])c+=" ok";else if(o===it.a)c+=" no"}else if(o===it.a)c+=" sel";return`<button class="${c}" data-v="${n}"><i>${["أ","ب","ج","د"][n]}</i><span dir="${/[A-Za-z]/.test(it.x.q)?"ltr":"rtl"}">${math(o)}</span></button>`}).join("")}
- ${done&&it.x.e?`<div class="card"><b>${it.a===it.x.c[0]?"✓ أحسنت":"✗ الشرح"}</b><div dir="${/[A-Za-z]/.test(it.x.q)?"ltr":"rtl"}">${math(it.x.e)}</div></div>`:""}
+ <div class="card q" dir="${/[A-Za-z]/.test(it.x.q)&&!/[\u0600-\u06FF]/.test(it.x.q)?"ltr":"rtl"}">${math(it.x.q)}</div>
+ ${it.opts.map((o,n)=>{let c="opt";if(done){if(o===it.x.c[0])c+=" ok";else if(o===it.a)c+=" no"}else if(o===it.a)c+=" sel";return`<button class="${c}" data-v="${n}"><i>${["أ","ب","ج","د"][n]}</i><span dir="${/[A-Za-z]/.test(it.x.q)&&!/[\u0600-\u06FF]/.test(it.x.q)?"ltr":"rtl"}">${math(o)}</span></button>`}).join("")}
+ ${done&&it.x.e?`<div class="card"><b>${it.a===it.x.c[0]?"✓ أحسنت":"✗ الشرح"}</b><div dir="${/[A-Za-z]/.test(it.x.q)&&!/[\u0600-\u06FF]/.test(it.x.q)?"ltr":"rtl"}">${math(it.x.e)}</div></div>`:""}
  <div class="two">${T.mock&&T.i?'<button class="sec" id="prev">السابق</button>':"<span></span>"}<button class="pri" id="next">${last?"إنهاء":"التالي"}</button></div>`,null,()=>subject(T.g,T.s));
  on(".opt",v=>{if(done)return;it.a=it.opts[v];ask()});
  const p=byId("prev");if(p)p.onclick=()=>{T.i--;ask()};
