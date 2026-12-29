@@ -26,7 +26,7 @@ function aiQ(x, opts, chosen, g, s) {
   return {
     text: x.q, choices: opts, answer: opts.indexOf(x.c[0]),
     chosen: chosen == null ? null : opts.indexOf(chosen),
-    topic: `${s} – ${GRADES[g]} – ${x.skill} (منهج المدارس السعودية – الاختبارات المركزية)`,
+    topic: `${s} – ${GRADES[g]} – ${x.skill} (الاختبارات المركزية)`,
     explain: x.e || ""
   };
 }
@@ -36,7 +36,7 @@ async function aiExplain(q, box, btn) {
   box.hidden = false; box.innerHTML = aiDots(); if (btn) btn.disabled = true;
   let text = "";
   try {
-    const r = await fetch(AI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "explain", q }), signal: ctl.signal });
+    const r = await fetch(AI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "explain", ctx: "central", q }), signal: ctl.signal });
     if (!r.ok) { let m = "تعذّر الاتصال بالمساعد الآن"; try { m = (await r.json()).error || m } catch (e) {} throw new Error(m) }
     const rd = r.body.getReader(), dec = new TextDecoder(); let pend = false, fin = false;
     for (;;) {
@@ -53,7 +53,7 @@ async function aiExplain(q, box, btn) {
 async function aiSimilar(q, box, btn) {
   box.hidden = false; box.innerHTML = aiDots("نجهّز لك سؤالًا مشابهًا…"); if (btn) btn.disabled = true;
   try {
-    const r = await fetch(AI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "similar", q }) });
+    const r = await fetch(AI_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "similar", ctx: "central", q }) });
     const d = await r.json(); if (!r.ok) throw new Error(d.error || "تعذّر إنشاء السؤال");
     if (!box.isConnected) return;
     box.innerHTML = `<div class="ai-head">🔁 سؤال مشابه من مساعد لامي (للتدريب)</div><div class="ai-q">${aiFmt(d.text)}</div>` +
