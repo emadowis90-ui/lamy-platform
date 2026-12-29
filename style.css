@@ -253,3 +253,18 @@ html{touch-action:manipulation}
 .ai-thumb{position:relative;display:inline-block;margin-bottom:6px}.ai-thumb img{height:64px;border-radius:8px}.ai-thumb .icon-btn{position:absolute;top:-8px;left:-8px;width:26px;height:26px;font-size:12px}
 .ai-sim .choice{width:100%}
 @media (prefers-reduced-motion:reduce){.ai-typing i,.ai-caret{animation:none}}
+/* مشغّل شرح نماذج لامي */
+.lp{min-height:340px}.lp-num{color:#0d2a7a}.lp-img{max-height:46vh;object-fit:contain;width:100%;animation:lpIn .5s ease}
+.lp-steps ol{margin:10px 0 0;padding-inline-start:26px;line-height:2.1;list-style-type:arabic-indic;text-align:right}
+.lp-steps li{transition:opacity .4s,background .4s;border-radius:8px;padding:2px 6px}
+.lp-steps li.hid{display:none}.lp-steps li.done{opacity:.75}
+.lp-steps li.cur{background:#fff3c4;animation:lpIn .45s ease;font-weight:600}
+body.dark .lp-steps li.cur{background:#3a2f0b}
+.lp-ans{margin-top:10px;background:#e7f7ef;color:#0e7a4a;border-radius:10px;padding:8px 12px;font-size:1.05em;animation:lpIn .45s ease}
+.lp-quick{animation:lpIn .6s ease}
+.lp-bar{height:6px;background:#e5e7eb;border-radius:9px;overflow:hidden;margin-bottom:10px}.lp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c8a34a,#0d2a7a);transition:width .5s}
+.lp-btns{gap:6px;flex-wrap:wrap;justify-content:center}.lp-play{min-width:130px}
+.lp-dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;justify-content:center}
+.lp-dot{width:32px;height:28px;border-radius:7px;border:1px solid #d1d5db;background:transparent;font:inherit;font-size:.8em;cursor:pointer}
+.lp-dot.on{background:#0d2a7a;color:#fff;border-color:#0d2a7a}
+@keyframes lpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

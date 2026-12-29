@@ -1030,11 +1030,11 @@ function lamiModels() {
   const ts = lamiTests(); if (!ts.length) return '';
   const done = ts.filter(t => S.history.some(h => h.testId === t.id)).length;
   return `<div class="card"><div class="row between"><b>📚 نماذج لامي — القسم الكمي</b><span class="pill">${H(ts.length)} نموذجًا</span></div>
-    <p class="small muted" style="margin:6px 0">كل نموذج ٣٠ سؤالًا، والحل المفصل يظهر فور الإجابة الخاطئة، ولكل نموذج فيديو شرح.</p>
+    <p class="small muted" style="margin:6px 0">كل نموذج ٣٠ سؤالًا، والحل المفصل يظهر فور الإجابة الخاطئة. لكل نموذج شرح صوتي خطوة بخطوة وملف PDF محلول.</p>
     ${bar(done / ts.length * 100)}<p class="small" style="margin:6px 0 4px">أنهيت ${H(done)} من ${H(ts.length)} نموذجًا</p></div>
   ${ts.map(t => { const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct)), n = t.sections.reduce((a, s) => a + (s.qids || []).length, 0);
-    return `<div class="list-item"><div class="ic">${best >= 0 ? '✅' : '📝'}</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(n)} سؤالًا${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''} · ${t.video ? '🎬 فيديو الشرح' : '⏳ الشرح قريبًا'}</span></div>
-      <button class="btn ghost sm" data-act="lamiVid" data-id="${esc(t.id)}">🎬 الشرح</button><button class="btn sm" data-act="startTest" data-id="${esc(t.id)}">ابدأ</button></div><div id="lv-${esc(t.id)}"></div>`; }).join('')}`;
+    return `<div class="list-item"><div class="ic">${best >= 0 ? '✅' : '📝'}</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(n)} سؤالًا${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''} · 🎬 شرح صوتي${t.pdf ? ' · 📄 ملف محلول' : ''}</span></div>
+      <a class="btn ghost sm" href="#/lplay/${encodeURIComponent(t.id)}">🎬 الشرح</a>${t.pdf ? `<a class="btn ghost sm" href="${esc(safeUrl(t.pdf))}" target="_blank" rel="noopener">📄 الملف</a>` : ''}<button class="btn sm" data-act="startTest" data-id="${esc(t.id)}">ابدأ</button></div>`; }).join('')}`;
 }
 Object.assign(ACT, {
   lamiVid(el) { const t = C.tests.find(x => x.id === el.dataset.id), box = document.getElementById('lv-' + el.dataset.id); if (!t || !box) return; box.innerHTML = box.innerHTML ? '' : `<div class="card">${videoHTML(t.video, 'شرح ' + t.title)}</div>`; },
@@ -1328,3 +1328,106 @@ document.addEventListener('change', e => {
     try { navigator.serviceWorker.register('sw.js'); } catch {}
   }
 })();
+
+/* =====================================================================
+   مشغّل شرح نماذج لامي: يعرض كل سؤال ثم خطوات حله واحدة بعد الأخرى
+   ويقرؤها بصوت عربي من جهاز الطالب (Web Speech API)
+   ===================================================================== */
+const LP = { tid: null, qi: 0, si: -1, playing: false, tok: 0, rate: 1, mute: false };
+const lpVoice = () => { try { const vs = speechSynthesis.getVoices(); return vs.find(v => /^ar[-_]SA/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch { return null; } };
+try { speechSynthesis.onvoiceschanged = () => {}; speechSynthesis.getVoices(); } catch {}
+function lpSay(s) {
+  let t = String(s || '').replace(/⟦|⟧/g, '');
+  let prev;
+  do { prev = t;
+    t = t.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, ' $1 على $2 ')
+         .replace(/\\sqrt\{([^{}]*)\}/g, ' الجذر التربيعي لـ $1 ')
+         .replace(/\^\{٢\}|\^\{2\}/g, ' تربيع ').replace(/\^\{٣\}|\^\{3\}/g, ' تكعيب ')
+         .replace(/\^\{([^{}]*)\}/g, ' أس $1 ').replace(/_\{([^{}]*)\}/g, ' $1 ');
+  } while (t !== prev);
+  return t.replace(/\\times|×/g, ' ضرب ').replace(/\\div|÷/g, ' على ').replace(/\\pi|π/g, ' باي ')
+    .replace(/⟸|⇐|⟹|⇒|←|→/g, '، إذن ').replace(/≠/g, ' لا يساوي ').replace(/≤/g, ' أصغر من أو يساوي ').replace(/≥/g, ' أكبر من أو يساوي ')
+    .replace(/</g, ' أصغر من ').replace(/>/g, ' أكبر من ').replace(/=/g, ' يساوي ').replace(/\+/g, ' زائد ').replace(/[−–-](?=\s*[0-9٠-٩(س-ي])/g, ' ناقص ')
+    .replace(/[٪%]/g, ' بالمئة ').replace(/°/g, ' درجة ').replace(/[()\[\]{}\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function lpSpeak(text, tok) {
+  return new Promise(res => {
+    const words = lpSay(text), wait = Math.max(1800, words.length * 75) / LP.rate;
+    const v = lpVoice();
+    if (LP.mute || !v || !('speechSynthesis' in window)) return setTimeout(res, wait);
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(words); u.voice = v; u.lang = v.lang; u.rate = 0.95 * LP.rate;
+      let done = false; const fin = () => { if (!done) { done = true; setTimeout(res, 450 / LP.rate); } };
+      u.onend = fin; u.onerror = fin; setTimeout(fin, wait * 3 + 4000);
+      speechSynthesis.speak(u);
+    } catch { setTimeout(res, wait); }
+  });
+}
+const lpSleep = ms => new Promise(r => setTimeout(r, ms / LP.rate));
+const lpTest = () => C.tests.find(t => t.id === LP.tid);
+const lpQs = () => { const t = lpTest(); return t ? t.sections.flatMap(s => s.qids || []).map(id => C.questions.find(q => q.id === id)).filter(Boolean) : []; };
+const lpStop = () => { LP.playing = false; LP.tok++; try { speechSynthesis.cancel(); } catch {} };
+VIEWS.lplay = (tid, qi) => {
+  if (LP.tid !== tid) { lpStop(); Object.assign(LP, { tid, qi: 0, si: -1 }); }
+  if (qi != null && !isNaN(+qi)) LP.qi = +qi;
+  const t = lpTest(); if (!t) return VIEWS.fresh ? VIEWS.fresh() : VIEWS.home();
+  return `<div class="card hero"><h2>🎬 شرح ${esc(t.title)}</h2><p>شرح كل سؤال خطوة بخطوة بالصوت</p></div>
+  ${t.video ? `<div class="card">${videoHTML(t.video, 'شرح ' + t.title)}</div>` : ''}
+  <div class="lp card" id="lp">${lpStage()}</div>
+  <div class="lp-ctl card">
+    <div class="lp-bar"><i id="lpProg"></i></div>
+    <div class="row lp-btns">
+      <button class="btn ghost sm" data-act="lpPrev" aria-label="السؤال السابق">⏮</button>
+      <button class="btn sm lp-play" id="lpPlay" data-act="lpToggle">${LP.playing ? '⏸ إيقاف' : '▶ تشغيل الشرح'}</button>
+      <button class="btn ghost sm" data-act="lpNext" aria-label="السؤال التالي">⏭</button>
+      <button class="btn ghost sm" data-act="lpRate" id="lpRate">⏩ ${LP.rate === 1 ? '١×' : H(String(LP.rate)) + '×'}</button>
+      <button class="btn ghost sm" data-act="lpMute" id="lpMute">${LP.mute ? '🔇' : '🔊'}</button>
+    </div>
+    <div class="lp-dots">${lpQs().map((q, i) => `<button class="lp-dot${i === LP.qi ? ' on' : ''}" data-act="lpGo" data-i="${i}">${H(i + 1)}</button>`).join('')}</div>
+    ${lpVoice() ? '' : '<p class="small muted" style="margin:8px 0 0">لا يوجد صوت عربي على هذا الجهاز، فيعرض الشرح مكتوبًا بالتتابع. لتفعيل الصوت ثبّت اللغة العربية في إعدادات تحويل النص إلى كلام.</p>'}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm" data-act="startTest" data-id="${esc(t.id)}">📝 ابدأ اختبار النموذج</button>${t.pdf ? `<a class="btn ghost sm" href="${esc(safeUrl(t.pdf))}" target="_blank" rel="noopener">📄 ملف النموذج المحلول</a>` : ''}</div>
+  </div>`;
+};
+function lpStage() {
+  const qs = lpQs(), q = qs[LP.qi]; if (!q) return '';
+  const st = q.steps || [];
+  return `<div class="row between"><b class="lp-num">السؤال ${H(LP.qi + 1)} من ${H(qs.length)}</b>${LP.si >= st.length ? `<span class="pill ok">الإجابة: ${LETTERS[q.answer]}</span>` : ''}</div>
+    ${q.image ? `<img class="qimg lp-img" src="${esc(safeUrl(q.image))}" alt="السؤال ${H(LP.qi + 1)}">` : `<div class="qtext">${math(q.text)}</div>`}
+    <div class="lp-steps"><ol>${st.map((s, i) => `<li class="${i < LP.si ? 'done' : i === LP.si ? 'cur' : 'hid'}">${math(s).replace(/⟦(.*?)⟧/g, '<b class="sol-ans">$1</b>')}</li>`).join('')}</ol>
+    ${LP.si >= st.length ? `<div class="lp-ans">✅ الإجابة الصحيحة: <b>${LETTERS[q.answer]}</b></div>${q.quick ? `<div class="quick lp-quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}` : ''}</div>`;
+}
+function lpPaint() {
+  const box = document.getElementById('lp'); if (!box) return false;
+  box.innerHTML = lpStage();
+  const qs = lpQs(), q = qs[LP.qi], n = (q?.steps || []).length + 1;
+  const p = document.getElementById('lpProg'); if (p) p.style.width = ((LP.qi + Math.min(1, (LP.si + 1) / n)) / qs.length * 100) + '%';
+  $$('.lp-dot').forEach((d, i) => d.classList.toggle('on', i === LP.qi));
+  const b = document.getElementById('lpPlay'); if (b) b.textContent = LP.playing ? '⏸ إيقاف' : '▶ تشغيل الشرح';
+  const cur = box.querySelector('li.cur, .lp-ans'); if (cur && LP.playing) cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+async function lpRun() {
+  const tok = ++LP.tok; LP.playing = true;
+  const alive = () => tok === LP.tok && LP.playing && document.getElementById('lp');
+  while (alive()) {
+    const qs = lpQs(), q = qs[LP.qi]; if (!q) break;
+    const st = q.steps || [];
+    if (LP.si < 0) { lpPaint(); await lpSpeak('السؤال ' + (LP.qi + 1), tok); if (!alive()) return; await lpSleep(2500); if (!alive()) return; LP.si = 0; }
+    while (LP.si < st.length) { lpPaint(); await lpSpeak(st[LP.si], tok); if (!alive()) return; LP.si++; }
+    lpPaint(); await lpSpeak('الإجابة الصحيحة ' + LETTERS[q.answer] + (q.quick ? '. الطريقة السريعة: ' + q.quick : ''), tok); if (!alive()) return;
+    await lpSleep(1200); if (!alive()) return;
+    if (LP.qi >= qs.length - 1) { LP.playing = false; lpPaint(); toast('انتهى شرح النموذج 👏'); return; }
+    LP.qi++; LP.si = -1;
+  }
+}
+Object.assign(ACT, {
+  lpToggle() { if (LP.playing) { lpStop(); lpPaint(); } else lpRun(); },
+  lpNext() { const was = LP.playing; lpStop(); LP.qi = Math.min(lpQs().length - 1, LP.qi + 1); LP.si = -1; lpPaint(); if (was) lpRun(); },
+  lpPrev() { const was = LP.playing; lpStop(); LP.qi = Math.max(0, LP.qi - 1); LP.si = -1; lpPaint(); if (was) lpRun(); },
+  lpGo(el) { const was = LP.playing; lpStop(); LP.qi = +el.dataset.i; LP.si = -1; lpPaint(); if (was) lpRun(); },
+  lpRate(el) { LP.rate = LP.rate === 1 ? 1.25 : LP.rate === 1.25 ? 1.5 : LP.rate === 1.5 ? 0.75 : 1; el.textContent = '⏩ ' + (LP.rate === 1 ? '١' : H(String(LP.rate))) + '×'; },
+  lpMute(el) { LP.mute = !LP.mute; el.textContent = LP.mute ? '🔇' : '🔊'; if (LP.mute) try { speechSynthesis.cancel(); } catch {} },
+  lamiVid(el) { go('#/lplay/' + encodeURIComponent(el.dataset.id)); }
+});
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/lplay')) lpStop(); });
