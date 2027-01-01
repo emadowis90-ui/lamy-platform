@@ -673,7 +673,7 @@ const ACT = {
   recurring() { const tr = S.profile.track === 'tahsili' ? 'tahsili' : 'qudurat'; startSession({ title: 'الأسئلة المتكررة', kind: 'practice', mode: 'practice', sections: [{ title: 'تجميعات', qs: pickQs({ track: tr, recurring: true }, 20) }] }); },
   topicPractice: el => startSession({ title: 'تدريب: ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs: pickQs({ topic: el.dataset.topic }, 20) }] }),
   playLesson(el) { const l = lessonById(el.dataset.id); if (l) playLesson(el.closest('.video'), l); },
-  solVid(el) { const q = C.questions.find(x => String(x.id) === el.dataset.id), sv = q && solVideo(q), box = document.getElementById('solv-' + el.dataset.id); if (sv && box) box.innerHTML = videoHTML(sv.url, 'شرح الحل', sv.at, true); },
+  solVid(el) { if (typeof lpStop === 'function' && LP.playing) { lpStop(); const pb = document.getElementById('lpPlay'); if (pb) pb.textContent = '▶ تشغيل الشرح'; } const q = C.questions.find(x => String(x.id) === el.dataset.id), sv = q && solVideo(q), box = document.getElementById('solv-' + el.dataset.id); if (sv && box) box.innerHTML = videoHTML(sv.url, 'شرح الحل', sv.at, true); },
   setPractice: el => { const k = +el.dataset.k, qs = C.questions.filter(q => q.topic === el.dataset.topic).slice(k * 20, k * 20 + 20).map(q => q.id); startSession({ title: 'تدريب ' + H(k + 1) + ': ' + el.dataset.topic, kind: 'practice', mode: 'practice', sections: [{ title: el.dataset.topic, qs }] }); }, toggleDone(el) { const id = el.dataset.id; S.done[id] ? delete S.done[id] : (S.done[id] = today()); save(); render(); if (S.done[id]) toast('أحسنت! 🎉 تدرّب الآن على الدرس'); },
   pb(el) { const k = el.dataset.k, v = el.dataset.v; PB[k] = k === 'count' ? +v : v; if (k === 'track') { PB.section = ''; PB.topic = ''; } if (k === 'section') PB.topic = ''; render(); },
   pbStart() {
@@ -1033,7 +1033,7 @@ function lamiModels() {
     <p class="small muted" style="margin:6px 0">كل نموذج ٣٠ سؤالًا، والحل المفصل يظهر فور الإجابة الخاطئة. لكل نموذج شرح صوتي خطوة بخطوة وملف PDF محلول.</p>
     ${bar(done / ts.length * 100)}<p class="small" style="margin:6px 0 4px">أنهيت ${H(done)} من ${H(ts.length)} نموذجًا</p></div>
   ${ts.map(t => { const best = Math.max(-1, ...S.history.filter(h => h.testId === t.id).map(h => h.pct)), n = t.sections.reduce((a, s) => a + (s.qids || []).length, 0);
-    return `<div class="list-item"><div class="ic">${best >= 0 ? '✅' : '📝'}</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(n)} سؤالًا${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''} · 🎬 شرح صوتي${t.pdf ? ' · 📄 ملف محلول' : ''}</span></div>
+    return `<div class="list-item"><div class="ic">${best >= 0 ? '✅' : '📝'}</div><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${H(n)} سؤالًا${best >= 0 ? ' · أفضل نتيجة ' + H(best) + '٪' : ''} · ${t.video ? '🎥 فيديو الحل كاملًا' : '🎬 شرح صوتي'}${t.pdf ? ' · 📄 ملف محلول' : ''}</span></div>
       <a class="btn ghost sm" href="#/lplay/${encodeURIComponent(t.id)}">🎬 الشرح</a>${t.pdf ? `<a class="btn ghost sm" href="${esc(safeUrl(t.pdf))}" target="_blank" rel="noopener">📄 الملف</a>` : ''}<button class="btn sm" data-act="startTest" data-id="${esc(t.id)}">ابدأ</button></div>`; }).join('')}`;
 }
 Object.assign(ACT, {
@@ -1395,7 +1395,7 @@ function lpStage() {
   return `<div class="row between"><b class="lp-num">السؤال ${H(LP.qi + 1)} من ${H(qs.length)}</b>${LP.si >= st.length ? `<span class="pill ok">الإجابة: ${LETTERS[q.answer]}</span>` : ''}</div>
     ${q.image ? `<img class="qimg lp-img" src="${esc(safeUrl(q.image))}" alt="السؤال ${H(LP.qi + 1)}">` : `<div class="qtext">${math(q.text)}</div>`}
     <div class="lp-steps"><ol>${st.map((s, i) => `<li class="${i < LP.si ? 'done' : i === LP.si ? 'cur' : 'hid'}">${math(s).replace(/⟦(.*?)⟧/g, '<b class="sol-ans">$1</b>')}</li>`).join('')}</ol>
-    ${LP.si >= st.length ? `<div class="lp-ans">✅ الإجابة الصحيحة: <b>${LETTERS[q.answer]}</b></div>${q.quick ? `<div class="quick lp-quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}` : ''}</div>`;
+    ${LP.si >= st.length ? `<div class="lp-ans">✅ الإجابة الصحيحة: <b>${LETTERS[q.answer]}</b></div>${q.quick ? `<div class="quick lp-quick">⚡ <b>الطريقة السريعة:</b> ${math(q.quick)}</div>` : ''}` : ''}</div>${q.explainVideo ? `<div id="solv-${esc(q.id)}" style="margin-top:8px"><button class="btn ghost sm" data-act="solVid" data-id="${esc(q.id)}">🎥 حل هذا السؤال بالفيديو (من الدقيقة ${fmtT(q.videoAt || 0)})</button></div>` : ''}`;
 }
 function lpPaint() {
   const box = document.getElementById('lp'); if (!box) return false;
