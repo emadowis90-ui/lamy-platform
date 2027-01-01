@@ -268,3 +268,14 @@ body.dark .lp-steps li.cur{background:#3a2f0b}
 .lp-dot{width:32px;height:28px;border-radius:7px;border:1px solid #d1d5db;background:transparent;font:inherit;font-size:.8em;cursor:pointer}
 .lp-dot.on{background:#0d2a7a;color:#fff;border-color:#0d2a7a}
 @keyframes lpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* 📢 آخر ما جاء للمختبرين */
+.feat.leaks{background:linear-gradient(135deg,#eef2ff,#e0e7ff);border:2px solid #6366f1}
+.feat.leaks .fic{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff}
+.feat.leaks .small{color:#3730a3}
+body.dark .feat.leaks{background:var(--card)}body.dark .feat.leaks .small{color:#c7d2fe}
+.badge.live{background:#4f46e5;color:#fff}
+.leaks-hero{background:linear-gradient(135deg,#4f46e5,#6d28d9)}
+.leak-day{margin:18px 4px 6px}.leak-day h3{margin:0}
+.leak-img{display:block;max-width:100%;border-radius:12px;margin:10px auto;border:1px solid var(--line)}
+.leak-sol{margin-top:10px;padding:12px 14px;border-radius:12px;background:#ecfdf5;border-right:4px solid var(--ok);line-height:1.9}
+body.dark .leak-sol{background:#064e3b55}
